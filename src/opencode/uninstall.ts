@@ -53,7 +53,7 @@ function removeInstalledProgram() {
   }
 
   const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
-  for (const file of files) {
+  for (const file of files.slice(1)) {
     try {
       rmSync(file, { force: true });
     } catch (error) {
@@ -79,6 +79,7 @@ function removeInstalledProgram() {
   const script = [
     "$ErrorActionPreference = 'SilentlyContinue'",
     `Wait-Process -Id ${process.pid} -ErrorAction SilentlyContinue`,
+    "Start-Sleep -Milliseconds 500",
     `$directory = ${quote(directory)}`,
     `$files = @(${files.map(quote).join(", ")})`,
     "foreach ($file in $files) { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }",
