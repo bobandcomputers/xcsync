@@ -7,7 +7,9 @@ import { Problem } from "../discovery";
 import { profiles, write, type Profile } from "../state";
 
 export function paths() {
-  const version = Bun.spawnSync(["opencode", "--version"])
+  // Bun otherwise inherits the original runtime flag even after it is deleted.
+  const env = { ...process.env };
+  const version = Bun.spawnSync(["opencode", "--version"], { env })
     .stdout.toString()
     .match(/(\d+)\.(\d+)\.(\d+)/);
   if (
@@ -18,6 +20,7 @@ export function paths() {
   )
     throw new Problem("Use OpenCode v2.4.3 or a newer v2 release.");
   const proc = Bun.spawnSync(["opencode", "debug", "paths", "config"], {
+    env,
     stderr: "pipe",
   });
   const dir = proc.stdout.toString().trim();

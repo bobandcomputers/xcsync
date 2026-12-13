@@ -15,6 +15,12 @@ import {
 } from "./state";
 
 const cancel = Symbol();
+// Clack supplies the prompt colors and guide marks; concise scene-like labels
+// give the CLI its anime influence without adding art or reducing readability.
+const intro = () => {
+  const mark = ui.unicodeOr("✦", "*");
+  ui.intro(`${mark} xcsync ${version}  /  OpenCode ${mark}`);
+};
 async function ask<T>(
   prompt: Promise<T | typeof ui.CANCEL_SYMBOL>,
 ): Promise<T> {
@@ -91,7 +97,7 @@ async function fetchList(base: string, key: string) {
   }
 }
 async function connect(root: string, all: Profile[], previous?: Profile) {
-  if (!previous) await choose("Coding harness", { opencode: "OpenCode" });
+  if (!previous) await choose("Choose your coding world", { opencode: "OpenCode" });
   const name =
     previous?.name ??
     (await ask(
@@ -245,7 +251,7 @@ async function manage(root: string, all: Profile[]) {
     } else p.minutes = await interval();
     apply(all);
   }
-  ui.log.success("Updated OpenCode.");
+  ui.log.success("OpenCode settings updated.");
 }
 async function main() {
   const command = process.argv[2];
@@ -280,20 +286,20 @@ async function main() {
     throw new Problem(
       "Open an interactive terminal for the wizard. Use sync or status for scripts.",
     );
-  if (!command) ui.intro(`xcsync ${version}  /  OpenCode`);
+  if (!command) intro();
   const action =
     command ??
     (await choose(
-      "What would you like to do?",
+      "Choose your next move",
       all.length
         ? {
-            sync: "Sync models",
-            providers: "Manage providers",
+            sync: "Sync model roster",
+            providers: "Manage provider roster",
             configure: "Add provider",
             restore: "Restore preferences",
             exit: "Exit",
           }
-        : { configure: "Set up a provider", exit: "Exit" },
+        : { configure: "Begin provider setup", exit: "Exit" },
     ));
   if (action === "exit") return;
   if (action === "configure") return connect(root, all);

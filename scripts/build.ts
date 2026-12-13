@@ -1,27 +1,16 @@
-import { mkdirSync } from "node:fs";
-const targets = {
-  "linux-x64": "bun-linux-x64-baseline",
-  "linux-arm64": "bun-linux-arm64",
-  "windows-x64": "bun-windows-x64-baseline",
-};
-mkdirSync("dist", { recursive: true });
-for (const [name, target] of Object.entries(targets)) {
-  if (process.argv[2] && process.argv[2] !== name) continue;
-  const path =
-    "dist/xcsync-" + name + (name.startsWith("windows") ? ".exe" : "");
-  const proc = Bun.spawnSync(
-    [
-      "bun",
-      "build",
-      "src/cli.ts",
-      "--compile",
-      "--minify",
-      "--no-compile-autoload-dotenv",
-      "--no-compile-autoload-bunfig",
-      "--target=" + target,
-      "--outfile=" + path,
-    ],
-    { stdout: "inherit", stderr: "inherit" },
-  );
-  if (proc.exitCode) process.exit(proc.exitCode);
-}
+const result = await Bun.build({
+  entrypoints: ["src/cli.ts"],
+  target: "bun",
+  minify: true,
+  // Child processes must run OpenCode normally, including service startup.
+  banner: "delete process.env.BUN_BE_BUN;",
+  naming: "xcsync.js",
+  outdir: "dist",
+});
+if (!result.success) throw new AggregateError(result.logs, "Build failed");
+const [bundle] = result.outputs;
+if (!bundle || bundle.size > 200_000)
+  throw new Error("Expected a bundle under 200 KB");
+const digest = Bun.SHA256.hash(await bundle.arrayBuffer(), "hex");
+await Bun.write("dist/SHA256SUMS", `${digest}  xcsync.js\n`);
+console.log(`dist/xcsync.js (${bundle.size} bytes)`);

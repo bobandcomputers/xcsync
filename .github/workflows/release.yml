@@ -7,17 +7,39 @@ on:
 permissions:
   contents: read
 jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bundle
+          path: dist/xcsync.js
+          if-no-files-found: error
   build:
+    needs: bundle
+    timeout-minutes: 20
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
             target: linux-x64
+            digest: 1bf509e8055b00693bf14d1623fd74712a7c6c107565e2acf38044944e7535d7
           - os: ubuntu-24.04-arm
             target: linux-arm64
+            digest: 6c7390a391917b0c241a1530b2efb40ac7255d9a2c49dd363f5c7dc8178adaeb
           - os: windows-latest
             target: windows-x64
-            ext: .exe
+            digest: 4b78df40b66b70bb1f7c02690294d4a0467c38f4563b2f35309b402bc77ad92d
+          - os: windows-11-arm
+            target: windows-arm64
+            digest: 60318d6b6eaf8d5d11d76553452fe0fa516b4c1068843344ab13550b4afb7651
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -27,27 +49,53 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun test
-      - run: bun run build ${{ matrix.target }}
-      - run: ./dist/xcsync-${{ matrix.target }}${{ matrix.ext }} --version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
-          name: ${{ matrix.target }}
-          path: dist/xcsync-*
-          if-no-files-found: error
+          name: bundle
+          path: dist
+      - name: Install OpenCode 2.4.3 for integration tests
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          SHA256: ${{ matrix.digest }}
+        run: |
+          archive=opencode-$TARGET.tar.gz
+          if [[ $TARGET == windows-* ]]; then archive=opencode-$TARGET.zip; fi
+          curl -fsSL --retry 3 "https://github.com/anomalyco/opencode/releases/download/v2.4.3/$archive" -o "$archive"
+          echo "$SHA256  $archive" | sha256sum --check
+          mkdir opencode-bin
+          if [[ $TARGET == windows-* ]]; then
+            unzip -q "$archive" -d opencode-bin
+            cygpath -w "$PWD/opencode-bin" >> "$GITHUB_PATH"
+          else
+            tar -xzf "$archive" -C opencode-bin
+            echo "$PWD/opencode-bin" >> "$GITHUB_PATH"
+          fi
+      - name: Verify release version, installation, updates and model sync
+        run: bun scripts/verify.ts ${{ matrix.target }}
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      attestations: write
+      id-token: write
+      artifact-metadata: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
-          merge-multiple: true
+          name: bundle
+      - name: Check release contents and generate checksums
+        working-directory: dist
+        run: |
+          sha256sum xcsync.js > SHA256SUMS
+      - uses: actions/attest@v4
+        with:
+          subject-path: dist/*
       - working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum xcsync-* > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes xcsync-* SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes xcsync.js SHA256SUMS

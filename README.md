@@ -1,12 +1,14 @@
 # xcsync
 
+[English](README.md) | [فارسی](README.fa.md)
+
 Keep OpenCode's `/models` picker in sync with an OpenAI-compatible API. When your provider rotates its catalog, xcsync hides missing models and brings your selections back when they return.
 
-Requires [OpenCode](https://opencode.ai/docs/) v2.4.3 or later in the v2 series, installed locally and available on `PATH`. The executable includes its runtime.
+Requires the native [OpenCode](https://opencode.ai/docs/) v2.4.3 or newer v2 executable on `PATH`. xcsync uses OpenCode's embedded Bun runtime through `BUN_BE_BUN=1`. You don't need a separate Bun installation. Builds without that runtime mode are incompatible.
 
 ## Install
 
-Download a binary from [GitHub Releases](https://github.com/bobandcomputers/xcsync/releases/latest) or use the installer for your platform. Before the first release, [build from source](#build-from-source).
+The installers download the same `xcsync.js` bundle from [GitHub Releases](https://github.com/bobandcomputers/xcsync/releases/latest), verify `SHA256SUMS`, and create the `xcsync` command. Before the first release, [build from source](#build-from-source).
 
 **Linux x64 or ARM64** with glibc
 
@@ -14,13 +16,13 @@ Download a binary from [GitHub Releases](https://github.com/bobandcomputers/xcsy
 curl -fsSL https://raw.githubusercontent.com/bobandcomputers/xcsync/main/scripts/install.sh | sh
 ```
 
-**Windows x64** in PowerShell
+**Windows x64 or ARM64** in PowerShell
 
 ```powershell
 Invoke-Expression (Invoke-RestMethod https://raw.githubusercontent.com/bobandcomputers/xcsync/main/scripts/install.ps1)
 ```
 
-The installers check the binary against `SHA256SUMS`. If another program already uses the `xcsync` command, download the portable binary and give it another name. On Linux, make the downloaded file executable with `chmod +x`.
+If you previously installed `xcsync.exe` on Windows, remove it before running the installer.
 
 ## Connect an account
 
@@ -35,14 +37,14 @@ Repeat setup with another ID to connect a second account. Each account has its o
 
 ## Commands
 
-| Command | What it does |
-| --- | --- |
-| `xcsync` | Opens the wizard |
-| `xcsync configure` | Connects another provider |
-| `xcsync sync` | Refreshes all accounts and prints added and missing IDs |
-| `xcsync status` | Shows enabled counts, last successful checks and errors |
-| `xcsync providers` | Changes selections, intervals or keys, or removes an account |
-| `xcsync restore` | Restores the previous selection and interval preferences for existing accounts |
+| Command            | What it does                                                                   |
+| ------------------ | ------------------------------------------------------------------------------ |
+| `xcsync`           | Opens the wizard                                                               |
+| `xcsync configure` | Connects another provider                                                      |
+| `xcsync sync`      | Refreshes all accounts and prints added and missing IDs                        |
+| `xcsync status`    | Shows enabled counts, last successful checks and errors                        |
+| `xcsync providers` | Changes selections, intervals or keys, or removes an account                   |
+| `xcsync restore`   | Restores the previous selection and interval preferences for existing accounts |
 
 ## How refresh works
 
@@ -56,7 +58,7 @@ If the endpoint times out, returns an error, or sends an empty or invalid list, 
 
 OpenCode saves keys in its local credential database. `opencode debug paths config` shows the directory containing `plugins/xcsync/index.js` and `xcsync/` with preferences, a one-step backup and cached model IDs. The wizard leaves `opencode.json` and `opencode.jsonc` untouched. See [SECURITY.md](SECURITY.md) for credential handling.
 
-To update, rerun the installer and run `xcsync sync` to update the plugin. To uninstall, remove each account in `xcsync providers` first. Removing the last account removes the plugin. Delete the `xcsync/` data directory and the executable with its `.sha256` file from `~/.local/bin` on Linux or `%LOCALAPPDATA%\Programs\xcsync` on Windows. On Windows also remove that folder from your user Path.
+To update, rerun the installer and run `xcsync sync` to update the plugin. To uninstall, remove each account in `xcsync providers` first. Removing the last account removes the plugin. Delete the `xcsync/` data directory. Remove the launcher, `xcsync.js` and their `.sha256` files from `~/.local/bin` on Linux or `%LOCALAPPDATA%\Programs\xcsync` on Windows. On Windows also remove that folder from your user Path.
 
 ## Build from source
 
@@ -69,7 +71,7 @@ bun test
 bun run build
 ```
 
-Run the binary for your platform in `dist/` or use `bun run start` for development. See [CONTRIBUTING.md](CONTRIBUTING.md) for release instructions.
+Run `bun dist/xcsync.js` or use `bun run start` for development. See [CONTRIBUTING.md](CONTRIBUTING.md) for release instructions.
 
 ## License
 
