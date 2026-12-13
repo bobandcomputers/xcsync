@@ -2,33 +2,33 @@
 
 # xcsync
 
-[English](README.en.md) | فارسی
+فارسی | <span dir="ltr">[English](README.en.md)</span>
 
-<bdi dir="ltr">xcsync</bdi> فهرست مدل‌های <bdi dir="ltr"><code>/models</code></bdi> در <bdi dir="ltr">OpenCode</bdi> را با رابط‌های سازگار با <bdi dir="ltr">OpenAI</bdi> همگام می‌کند. اگر مدلی موقتاً در فهرست ارائه‌دهنده نباشد، <bdi dir="ltr">xcsync</bdi> آن را پنهان می‌کند و انتخاب شما را برای زمان بازگشت مدل نگه می‌دارد.
+ابزار <span dir="ltr">xcsync</span> فهرست مدل‌های <span dir="ltr"><code>/models</code></span> در <span dir="ltr">OpenCode</span> را با رابط‌های سازگار با <span dir="ltr">OpenAI</span> همگام می‌کند. اگر مدلی موقتاً در فهرست ارائه‌دهنده نباشد، <span dir="ltr">xcsync</span> آن را پنهان می‌کند و انتخاب شما را برای زمان بازگشت مدل نگه می‌دارد.
 
-برای اجرای <bdi dir="ltr">xcsync</bdi>، <bdi dir="ltr">[OpenCode](https://opencode.ai/docs/)</bdi> بومی نسخهٔ ۲.۴.۳ یا نسخه‌ای جدیدتر از شاخهٔ ۲ باید در <bdi dir="ltr"><code>PATH</code></bdi> باشد. نصب جداگانهٔ <bdi dir="ltr">Bun</bdi> لازم نیست؛ <bdi dir="ltr">xcsync</bdi> از محیط اجرای داخلی <bdi dir="ltr">OpenCode</bdi> با <bdi dir="ltr"><code>BUN_BE_BUN=1</code></bdi> استفاده می‌کند. نسخه‌هایی که این حالت را فعال نکنند سازگار نیستند.
+برای اجرای <span dir="ltr">xcsync</span>، <span dir="ltr">[OpenCode](https://opencode.ai/docs/)</span> بومی نسخهٔ ۲.۴.۳ یا نسخه‌ای جدیدتر از شاخهٔ ۲ باید در <span dir="ltr"><code>PATH</code></span> باشد. نصب جداگانهٔ <span dir="ltr">Bun</span> لازم نیست؛ <span dir="ltr">xcsync</span> از محیط اجرای داخلی <span dir="ltr">OpenCode</span> با <span dir="ltr"><code>BUN_BE_BUN=1</code></span> استفاده می‌کند. نسخه‌هایی که این حالت را فعال نکنند سازگار نیستند.
 
 ## نصب
 
-نصب‌کننده‌ها فایل <bdi dir="ltr"><code>xcsync.js</code></bdi> را از [نسخه‌های منتشرشده](https://github.com/bobandcomputers/xcsync/releases/latest) در <bdi dir="ltr">GitHub</bdi> می‌گیرند، مقدار <bdi dir="ltr">SHA-256</bdi> آن را با <bdi dir="ltr"><code>SHA256SUMS</code></bdi> تطبیق می‌دهند و فرمان <bdi dir="ltr"><code>xcsync</code></bdi> را می‌سازند.
+نصب‌کننده‌ها فایل <span dir="ltr"><code>xcsync.js</code></span> را از [نسخه‌های منتشرشده](https://github.com/bobandcomputers/xcsync/releases/latest) در <span dir="ltr">GitHub</span> می‌گیرند، مقدار <span dir="ltr">SHA-256</span> آن را با <span dir="ltr"><code>SHA256SUMS</code></span> تطبیق می‌دهند و فرمان <span dir="ltr"><code>xcsync</code></span> را می‌سازند.
 
-### لینوکس <bdi dir="ltr">x64</bdi> یا <bdi dir="ltr">ARM64</bdi> با <bdi dir="ltr">glibc</bdi>
+### لینوکس <span dir="ltr">x64</span> یا <span dir="ltr">ARM64</span> با <span dir="ltr">glibc</span>
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/bobandcomputers/xcsync/main/scripts/install.sh | sh
 ```
 
-### ویندوز <bdi dir="ltr">x64</bdi> یا <bdi dir="ltr">ARM64</bdi> در <bdi dir="ltr">PowerShell</bdi>
+### ویندوز <span dir="ltr">x64</span> یا <span dir="ltr">ARM64</span> در <span dir="ltr">PowerShell</span>
 
 ```powershell
 Invoke-Expression (Invoke-RestMethod https://raw.githubusercontent.com/bobandcomputers/xcsync/main/scripts/install.ps1)
 ```
 
-اگر قبلاً نسخهٔ قدیمی <bdi dir="ltr"><code>xcsync.exe</code></bdi> را در ویندوز نصب کرده‌اید، پیش از اجرای نصب‌کننده آن را حذف کنید.
+اگر قبلاً نسخهٔ قدیمی <span dir="ltr"><code>xcsync.exe</code></span> را در ویندوز نصب کرده‌اید، پیش از اجرای نصب‌کننده آن را حذف کنید.
 
 ### نصب و اجرا از کد منبع
 
-برای اجرای <bdi dir="ltr">xcsync</bdi> از یک نسخهٔ محلی از مخزن، <bdi dir="ltr">Git</bdi> و <bdi dir="ltr">[Bun](https://bun.com)</bdi> نسخهٔ ۱.۴.۴ را نصب کنید و این فرمان‌ها را اجرا کنید:
+برای اجرای <span dir="ltr">xcsync</span> از یک نسخهٔ محلی از مخزن، <span dir="ltr">Git</span> و <span dir="ltr">[Bun](https://bun.com)</span> نسخهٔ ۱.۴.۴ را نصب کنید و این فرمان‌ها را اجرا کنید:
 
 ```sh
 git clone https://github.com/bobandcomputers/xcsync.git
@@ -39,39 +39,39 @@ bun run start
 
 ## اتصال حساب
 
-۱. <bdi dir="ltr"><code>xcsync</code></bdi> را اجرا کنید و گزینه‌های <bdi dir="ltr">Set up a provider</bdi> و <bdi dir="ltr">OpenCode</bdi> را انتخاب کنید.
-۲. یک شناسهٔ کوتاه مثل <bdi dir="ltr"><code>work</code></bdi> برای حساب بگذارید. نشانی پایهٔ رابط برنامه‌نویسی ارائه‌دهنده را وارد کنید و اگر لازم است نسخهٔ آن را هم بنویسید، مثلاً <bdi dir="ltr"><code>https://api.example.com/v1</code></bdi>. پیش از وارد کردن کلید در ورودی مخفی، نشانی نمایش‌داده‌شده را بررسی کنید.
-۳. با توجه به مستندات ارائه‌دهنده، <bdi dir="ltr">Chat Completions</bdi> یا <bdi dir="ltr">Responses API</bdi> را انتخاب کنید.
-۴. همهٔ مدل‌ها را انتخاب کنید یا نام آن‌ها را جست‌وجو کنید. با کلیدهای جهت‌دار جابه‌جا شوید، با <bdi dir="ltr"><code>Tab</code></bdi> مدل را انتخاب یا از انتخاب خارج کنید و با <bdi dir="ltr"><code>Enter</code></bdi> تأیید کنید.
+۱. راهنمای تعاملی را با فرمان <span dir="ltr"><code>xcsync</code></span> باز کنید و گزینه‌های <span dir="ltr">Set up a provider</span> و <span dir="ltr">OpenCode</span> را انتخاب کنید.
+۲. یک شناسهٔ کوتاه مثل <span dir="ltr"><code>work</code></span> برای حساب بگذارید. نشانی پایهٔ رابط برنامه‌نویسی ارائه‌دهنده را وارد کنید و اگر لازم است نسخهٔ آن را هم بنویسید، مثلاً <span dir="ltr"><code>https://api.example.com/v1</code></span>. پیش از وارد کردن کلید در ورودی مخفی، نشانی نمایش‌داده‌شده را بررسی کنید.
+۳. با توجه به مستندات ارائه‌دهنده، <span dir="ltr">Chat Completions</span> یا <span dir="ltr">Responses API</span> را انتخاب کنید.
+۴. همهٔ مدل‌ها را انتخاب کنید یا نام آن‌ها را جست‌وجو کنید. با کلیدهای جهت‌دار جابه‌جا شوید، با <span dir="ltr"><code>Tab</code></span> مدل را انتخاب یا از انتخاب خارج کنید و با <span dir="ltr"><code>Enter</code></span> تأیید کنید.
 ۵. فاصلهٔ همگام‌سازی را انتخاب کنید یا به‌روزرسانی دستی را فعال کنید، سپس تنظیمات را ذخیره کنید.
-۶. در <bdi dir="ltr">OpenCode</bdi> دستور <bdi dir="ltr"><code>/models</code></bdi> را باز کنید و زیر حساب <bdi dir="ltr"><code>work</code></bdi> یک مدل را انتخاب کنید. شناسهٔ کامل مدل با <bdi dir="ltr"><code>xcsync-work/</code></bdi> شروع می‌شود. اگر تغییرات را ندیدید، چند ثانیه صبر کنید و سپس <bdi dir="ltr"><code>/reload</code></bdi> را اجرا کنید.
+۶. در <span dir="ltr">OpenCode</span> دستور <span dir="ltr"><code>/models</code></span> را باز کنید و زیر حساب <span dir="ltr"><code>work</code></span> یک مدل را انتخاب کنید. شناسهٔ کامل مدل با <span dir="ltr"><code>xcsync-work/</code></span> شروع می‌شود. اگر تغییرات را ندیدید، چند ثانیه صبر کنید و سپس <span dir="ltr"><code>/reload</code></span> را اجرا کنید.
 
-برای افزودن حساب دیگر، این مراحل را با شناسه‌ای متفاوت تکرار کنید. هر حساب کلید و انتخاب مدل جداگانه دارد. <bdi dir="ltr">xcsync</bdi> به ارائه‌دهندگان دیگر یا مدل انتخاب‌شده برای نشست شما دست نمی‌زند.
+برای افزودن حساب دیگر، این مراحل را با شناسه‌ای متفاوت تکرار کنید. هر حساب کلید و انتخاب مدل جداگانه دارد. <span dir="ltr">xcsync</span> به ارائه‌دهندگان دیگر یا مدل انتخاب‌شده برای نشست شما دست نمی‌زند.
 
 ## فرمان‌ها
 
 | فرمان | کاربرد |
 | --- | --- |
-| <bdi dir="ltr"><code>xcsync</code></bdi> | باز کردن راهنمای تعاملی |
-| <bdi dir="ltr"><code>xcsync configure</code></bdi> | افزودن ارائه‌دهنده |
-| <bdi dir="ltr"><code>xcsync sync</code></bdi> | به‌روزرسانی همهٔ حساب‌ها و نمایش شناسه‌های اضافه‌شده یا ناپدیدشده |
-| <bdi dir="ltr"><code>xcsync status</code></bdi> | نمایش تعداد مدل‌های فعال، آخرین بررسی موفق و خطاها |
-| <bdi dir="ltr"><code>xcsync providers</code></bdi> | تغییر مدل‌ها، فاصلهٔ همگام‌سازی یا کلید، یا حذف حساب |
-| <bdi dir="ltr"><code>xcsync restore</code></bdi> | برگرداندن انتخاب مدل و فاصلهٔ همگام‌سازی قبلی حساب‌های موجود |
+| <span dir="ltr"><code>xcsync</code></span> | باز کردن راهنمای تعاملی |
+| <span dir="ltr"><code>xcsync configure</code></span> | افزودن ارائه‌دهنده |
+| <span dir="ltr"><code>xcsync sync</code></span> | به‌روزرسانی همهٔ حساب‌ها و نمایش شناسه‌های اضافه‌شده یا ناپدیدشده |
+| <span dir="ltr"><code>xcsync status</code></span> | نمایش تعداد مدل‌های فعال، آخرین بررسی موفق و خطاها |
+| <span dir="ltr"><code>xcsync providers</code></span> | تغییر مدل‌ها، فاصلهٔ همگام‌سازی یا کلید، یا حذف حساب |
+| <span dir="ltr"><code>xcsync restore</code></span> | برگرداندن انتخاب مدل و فاصلهٔ همگام‌سازی قبلی حساب‌های موجود |
 
 ## همگام‌سازی چطور کار می‌کند
 
-وقتی افزونهٔ <bdi dir="ltr">OpenCode</bdi> فعال است، فهرست مدل‌ها هر ۵، ۱۵، ۳۰ یا ۶۰ دقیقه به‌روز می‌شود. پس از راه‌اندازی می‌توانید از <bdi dir="ltr">xcsync</bdi> خارج شوید. در حالت دستی، <bdi dir="ltr">xcsync</bdi> فقط هنگام راه‌اندازی، تعویض کلید یا اجرای <bdi dir="ltr"><code>xcsync sync</code></bdi> فهرست را می‌گیرد. اگر همگام‌سازی شکست بخورد، ابزار خط فرمان با کد خروج غیرصفر پایان می‌یابد.
+وقتی افزونهٔ <span dir="ltr">OpenCode</span> فعال است، فهرست مدل‌ها هر ۵، ۱۵، ۳۰ یا ۶۰ دقیقه به‌روز می‌شود. پس از راه‌اندازی می‌توانید از <span dir="ltr">xcsync</span> خارج شوید. در حالت دستی، <span dir="ltr">xcsync</span> فقط هنگام راه‌اندازی، تعویض کلید یا اجرای <span dir="ltr"><code>xcsync sync</code></span> فهرست را می‌گیرد. اگر همگام‌سازی شکست بخورد، ابزار خط فرمان با کد خروج غیرصفر پایان می‌یابد.
 
-<bdi dir="ltr">xcsync</bdi> برای دریافت مدل‌ها، با احراز هویت <bdi dir="ltr">Bearer</bdi> یک درخواست <bdi dir="ltr"><code>GET</code></bdi> به نشانی پایه به‌اضافهٔ <bdi dir="ltr"><code>/models</code></bdi> می‌فرستد. پاسخ باید فهرست کامل مدل‌ها باشد، مانند <bdi dir="ltr"><code>{"data":[{"id":"org/model"}]}</code></bdi>. این درخواست‌ها هیچ متنی تولید نمی‌کنند. اگر شناسهٔ مدل دقیقاً با مدلی که <bdi dir="ltr">OpenCode</bdi> می‌شناسد مطابقت داشته باشد، افزونه گونه‌های مدل و قابلیت فراخوانی ابزار را از آن می‌گیرد. مدل‌های بدون تطبیق از پیش‌فرض‌های <bdi dir="ltr">OpenCode</bdi> استفاده می‌کنند که پشتیبانی ابزار را مفروض می‌گیرد. <bdi dir="ltr"><code>xcsync</code></bdi> پشتیبانی واقعی مدل یا رابط را با درخواست تولید آزمایش نمی‌کند.
+برای دریافت فهرست مدل‌ها، <span dir="ltr">xcsync</span> با احراز هویت <span dir="ltr">Bearer</span> یک درخواست <span dir="ltr"><code>GET</code></span> به نشانی پایه به‌اضافهٔ <span dir="ltr"><code>/models</code></span> می‌فرستد. پاسخ باید فهرست کامل مدل‌ها باشد، مانند <span dir="ltr"><code>{"data":[{"id":"org/model"}]}</code></span>. این درخواست‌ها هیچ متنی تولید نمی‌کنند. اگر شناسهٔ مدل دقیقاً با مدلی که <span dir="ltr">OpenCode</span> می‌شناسد مطابقت داشته باشد، افزونه گونه‌های مدل و قابلیت فراخوانی ابزار را از آن می‌گیرد. مدل‌های بدون تطبیق از پیش‌فرض‌های <span dir="ltr">OpenCode</span> استفاده می‌کنند که پشتیبانی ابزار را مفروض می‌گیرد. <span dir="ltr"><code>xcsync</code></span> پشتیبانی واقعی مدل یا رابط را با درخواست تولید آزمایش نمی‌کند.
 
-اگر نشانی پاسخ ندهد، خطا برگرداند یا فهرستی خالی یا نامعتبر بفرستد، <bdi dir="ltr">xcsync</bdi> آخرین فهرست موفق را نگه می‌دارد. برای دیدن جزئیات، <bdi dir="ltr"><code>xcsync status</code></bdi> را اجرا کنید. برای خطای <bdi dir="ltr">HTTP 401</bdi> یا <bdi dir="ltr">403</bdi>، مجوز حساب را بررسی کنید یا کلید را عوض کنید. برای خطای <bdi dir="ltr">404</bdi>، بررسی کنید نشانی پایه مسیر درست، مثلاً <bdi dir="ltr"><code>/v1</code></bdi> را داشته باشد. به‌جز آزمایش روی دستگاه خودتان، از <bdi dir="ltr">HTTPS</bdi> استفاده کنید. تغییرمسیرهای <bdi dir="ltr">HTTP</bdi> و فهرست‌های صفحه‌بندی‌شده پشتیبانی نمی‌شوند.
+اگر نشانی پاسخ ندهد، خطا برگرداند یا فهرستی خالی یا نامعتبر بفرستد، <span dir="ltr">xcsync</span> آخرین فهرست موفق را نگه می‌دارد. برای دیدن جزئیات، <span dir="ltr"><code>xcsync status</code></span> را اجرا کنید. برای خطای <span dir="ltr">HTTP 401</span> یا <span dir="ltr">403</span>، مجوز حساب را بررسی کنید یا کلید را عوض کنید. برای خطای <span dir="ltr">404</span>، بررسی کنید نشانی پایه مسیر درست، مثلاً <span dir="ltr"><code>/v1</code></span> را داشته باشد. به‌جز آزمایش روی دستگاه خودتان، از <span dir="ltr">HTTPS</span> استفاده کنید. تغییرمسیرهای <span dir="ltr">HTTP</span> و فهرست‌های صفحه‌بندی‌شده پشتیبانی نمی‌شوند.
 
 ## ذخیره‌سازی، به‌روزرسانی و حذف
 
-<bdi dir="ltr">OpenCode</bdi> کلیدها را در پایگاه دادهٔ محلی اطلاعات ورود نگه می‌دارد. فرمان <bdi dir="ltr"><code>opencode debug paths config</code></bdi> مسیر پوشه‌ای را نشان می‌دهد که <bdi dir="ltr"><code>plugins/xcsync/index.js</code></bdi> و پوشهٔ <bdi dir="ltr"><code>xcsync/</code></bdi> در آن قرار دارند. پوشهٔ <bdi dir="ltr"><code>xcsync/</code></bdi> تنظیمات، یک نسخهٔ پشتیبان و شناسه‌های ذخیره‌شدهٔ مدل‌ها را نگه می‌دارد. راهنمای تعاملی فایل‌های <bdi dir="ltr"><code>opencode.json</code></bdi> و <bdi dir="ltr"><code>opencode.jsonc</code></bdi> را تغییر نمی‌دهد. دربارهٔ نگهداری کلیدها در [<bdi dir="ltr">SECURITY.md</bdi>](SECURITY.md) بخوانید.
+<span dir="ltr">OpenCode</span> کلیدها را در پایگاه دادهٔ محلی اطلاعات ورود نگه می‌دارد. فرمان <span dir="ltr"><code>opencode debug paths config</code></span> مسیر پوشه‌ای را نشان می‌دهد که <span dir="ltr"><code>plugins/xcsync/index.js</code></span> و پوشهٔ <span dir="ltr"><code>xcsync/</code></span> در آن قرار دارند. پوشهٔ <span dir="ltr"><code>xcsync/</code></span> تنظیمات، یک نسخهٔ پشتیبان و شناسه‌های ذخیره‌شدهٔ مدل‌ها را نگه می‌دارد. راهنمای تعاملی فایل‌های <span dir="ltr"><code>opencode.json</code></span> و <span dir="ltr"><code>opencode.jsonc</code></span> را تغییر نمی‌دهد. دربارهٔ نگهداری کلیدها در [<span dir="ltr">SECURITY.md</span>](SECURITY.md) بخوانید.
 
-برای به‌روزرسانی، نصب‌کننده را دوباره اجرا کنید و سپس <bdi dir="ltr"><code>xcsync sync</code></bdi> را بزنید تا افزونه هم به‌روز شود. برای حذف برنامه، ابتدا هر حساب را از <bdi dir="ltr"><code>xcsync providers</code></bdi> حذف کنید. با حذف آخرین حساب، افزونه هم حذف می‌شود. سپس پوشهٔ دادهٔ <bdi dir="ltr"><code>xcsync/</code></bdi> را پاک کنید. راه‌انداز، فایل <bdi dir="ltr"><code>xcsync.js</code></bdi> و فایل‌های <bdi dir="ltr"><code>.sha256</code></bdi> را از <bdi dir="ltr"><code>~/.local/bin</code></bdi> در لینوکس یا <bdi dir="ltr"><code>%LOCALAPPDATA%\Programs\xcsync</code></bdi> در ویندوز حذف کنید. در ویندوز، مسیر برنامه را از <bdi dir="ltr"><code>Path</code></bdi> کاربر هم بردارید.
+برای به‌روزرسانی، نصب‌کننده را دوباره اجرا کنید و سپس <span dir="ltr"><code>xcsync sync</code></span> را بزنید تا افزونه هم به‌روز شود. برای حذف برنامه، ابتدا هر حساب را از <span dir="ltr"><code>xcsync providers</code></span> حذف کنید. با حذف آخرین حساب، افزونه هم حذف می‌شود. سپس پوشهٔ دادهٔ <span dir="ltr"><code>xcsync/</code></span> را پاک کنید. راه‌انداز، فایل <span dir="ltr"><code>xcsync.js</code></span> و فایل‌های <span dir="ltr"><code>.sha256</code></span> را از <span dir="ltr"><code>~/.local/bin</code></span> در لینوکس یا <span dir="ltr"><code>%LOCALAPPDATA%\Programs\xcsync</code></span> در ویندوز حذف کنید. در ویندوز، مسیر برنامه را از <span dir="ltr"><code>Path</code></span> کاربر هم بردارید.
 
 ## ساخت و بررسی کد منبع
 
@@ -83,7 +83,7 @@ bun test
 bun run build
 ```
 
-برای اجرای بستهٔ ساخته‌شده، <bdi dir="ltr"><code>bun dist/xcsync.js</code></bdi> را بزنید. راهنمای انتشار در [<bdi dir="ltr">CONTRIBUTING.md</bdi>](CONTRIBUTING.md) است.
+برای اجرای بستهٔ ساخته‌شده، <span dir="ltr"><code>bun dist/xcsync.js</code></span> را بزنید. راهنمای انتشار در [<span dir="ltr">CONTRIBUTING.md</span>](CONTRIBUTING.md) است.
 
 ## مجوز
 
