@@ -54,23 +54,26 @@ jobs:
           name: bundle
           path: dist
       - name: Install OpenCode 2.4.3 for integration tests
-        shell: bash
+        shell: pwsh
         env:
           TARGET: ${{ matrix.target }}
           SHA256: ${{ matrix.digest }}
         run: |
-          archive=opencode-$TARGET.tar.gz
-          if [[ $TARGET == windows-* ]]; then archive=opencode-$TARGET.zip; fi
-          curl -fsSL --retry 3 "https://github.com/anomalyco/opencode/releases/download/v2.4.3/$archive" -o "$archive"
-          echo "$SHA256  $archive" | sha256sum --check
-          mkdir opencode-bin
-          if [[ $TARGET == windows-* ]]; then
-            unzip -q "$archive" -d opencode-bin
-            cygpath -w "$PWD/opencode-bin" >> "$GITHUB_PATH"
+          if ($env:TARGET -like 'windows-*') {
+            $archive = "opencode-$env:TARGET.zip"
           else
-            tar -xzf "$archive" -C opencode-bin
-            echo "$PWD/opencode-bin" >> "$GITHUB_PATH"
+            $archive = "opencode-$env:TARGET.tar.gz"
           fi
+          Invoke-WebRequest -Uri "https://github.com/anomalyco/opencode/releases/download/v2.4.3/$archive" -OutFile $archive
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $env:SHA256) { throw "Checksum mismatch for $archive" }
+          New-Item -ItemType Directory -Force opencode-bin | Out-Null
+          if ($env:TARGET -like 'windows-*') {
+            Expand-Archive -Path $archive -DestinationPath opencode-bin
+          } else {
+            tar -xzf $archive -C opencode-bin
+          }
+          (Resolve-Path opencode-bin).Path >> $env:GITHUB_PATH
       - name: Verify release version, installation, updates and model sync
         run: bun scripts/verify.ts ${{ matrix.target }}
   publish:
