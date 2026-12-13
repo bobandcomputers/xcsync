@@ -4,6 +4,7 @@ import { rmSync } from "node:fs";
 import { version } from "../package.json";
 import { discover, endpoint, Problem } from "./discovery";
 import { apply, client, paths } from "./opencode";
+import { uninstall } from "./opencode/uninstall";
 import {
   profiles,
   cached,
@@ -61,7 +62,7 @@ const interval = async () =>
 const failure = (e: unknown) =>
   e instanceof Problem
     ? e.message
-    : "Could not update OpenCode. Check service status and config directory permissions.";
+    : "Could not complete xcsync. Check OpenCode service status and directory permissions.";
 async function selectModels(ids: string[], selected: string[] | null = null) {
   if (
     (await choose(`${ids.length} models listed`, {
@@ -97,7 +98,8 @@ async function fetchList(base: string, key: string) {
   }
 }
 async function connect(root: string, all: Profile[], previous?: Profile) {
-  if (!previous) await choose("Choose your coding world", { opencode: "OpenCode" });
+  if (!previous)
+    await choose("Choose your coding world", { opencode: "OpenCode" });
   const name =
     previous?.name ??
     (await ask(
@@ -253,25 +255,68 @@ async function manage(root: string, all: Profile[]) {
   }
   ui.log.success("OpenCode settings updated.");
 }
+async function removeXcsync(root: string, entry: string, skipConfirm: boolean) {
+  if (
+    !skipConfirm &&
+    !(await confirm(
+      "Uninstall xcsync? This removes its API keys, OpenCode plugin, local data and installed files. This cannot be undone.",
+    ))
+  ) {
+    ui.log.info("Uninstall cancelled.");
+    return;
+  }
+  const result = await uninstall(root, entry, (await client()).credential);
+  ui.log.success(
+    `Removed xcsync, ${result.accounts} saved API key(s), plugin and local data.`,
+  );
+  if (result.deferred)
+    ui.log.info(
+      "Windows will remove the launcher, bundle, checksums and PATH entry after this command exits.",
+    );
+  ui.log.info(
+    "Restart OpenCode to unload the plugin from the current process.",
+  );
+}
 async function main() {
   const command = process.argv[2];
   if (["--version", "-v"].includes(command ?? ""))
     return console.log(`xcsync ${version}`);
   if (
     command &&
-    !["configure", "providers", "restore", "sync", "status"].includes(command)
+    ![
+      "configure",
+      "providers",
+      "restore",
+      "sync",
+      "status",
+      "uninstall",
+    ].includes(command)
   ) {
     if (!["--help", "-h"].includes(command)) process.exitCode = 2;
     return console.log(
-      `xcsync ${version}\n\nRun xcsync for the wizard.\n  configure   Add a provider\n  providers   Change models, refresh interval or API key\n  sync        Fetch current model lists\n  status      Show last refresh and errors\n  restore     Restore previous model and refresh preferences`,
+      `xcsync ${version}\n\nRun xcsync for the wizard.\n  configure   Add a provider\n  providers   Change models, refresh interval or API key\n  sync        Fetch current model lists\n  status      Show last refresh and errors\n  restore     Restore previous model and refresh preferences\n  uninstall   Remove xcsync, its keys, plugin and local data\n              Add --yes to skip the confirmation prompt`,
     );
+  }
+  const skipUninstallConfirm = process.argv[3] === "--yes";
+  if (
+    command === "uninstall" &&
+    (process.argv.length > (skipUninstallConfirm ? 4 : 3) ||
+      (process.argv[3] && !skipUninstallConfirm))
+  ) {
+    process.exitCode = 2;
+    return console.log("Usage: xcsync uninstall [--yes]");
   }
   if (!Bun.which("opencode"))
     throw new Problem(
       "Install OpenCode v2.4.3 or newer first. See https://opencode.ai/docs/",
     );
-  const { root } = paths(),
-    all = profiles(root);
+  const { root, entry } = paths();
+  if (command === "uninstall") {
+    if (!skipUninstallConfirm && !process.stdin.isTTY)
+      throw new Problem("Run xcsync uninstall in an interactive terminal.");
+    return removeXcsync(root, entry, skipUninstallConfirm);
+  }
+  const all = profiles(root);
   if (command === "status") {
     if (!all.length) return console.log("No providers. Run xcsync configure.");
     for (const p of all) {

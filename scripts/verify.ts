@@ -5,9 +5,10 @@ import {
   rmSync,
   readFileSync,
   writeFileSync,
+  existsSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { resolve, join } from "node:path";
+import { resolve, join, dirname } from "node:path";
 import { version } from "../package.json";
 import { client, paths } from "../src/opencode";
 import { write } from "../src/state";
@@ -60,6 +61,14 @@ assert.equal(process.env.LOCALAPPDATA, home);
 const installed = windows
   ? join(home, "Programs", "xcsync", "xcsync.cmd")
   : join(home, ".local", "bin", "xcsync");
+const installedFiles = windows
+  ? [
+      installed,
+      join(dirname(installed), "xcsync.js"),
+      installed + ".sha256",
+      join(dirname(installed), "xcsync.js.sha256"),
+    ]
+  : [installed, installed + ".js", installed + ".sha256"];
 const cli = windows ? ["cmd.exe", "/d", "/c", installed] : [installed];
 const config = join(home, "config");
 const state = join(home, "state");
@@ -96,7 +105,18 @@ async function run(cmd: string[], exit = 0) {
   assert.equal(await proc.exited, exit, cmd.join(" "));
   return output.trim();
 }
+const quotePowerShell = (value: string) => `'${value.replaceAll("'", "''")}'`;
+async function powershell(script: string) {
+  return run([
+    "pwsh",
+    "-NoProfile",
+    "-NonInteractive",
+    "-EncodedCommand",
+    Buffer.from(script, "utf16le").toString("base64"),
+  ]);
+}
 let started = false;
+let originalUserPath: string | undefined;
 try {
   // Point a temporary copy of the installer at the release fixture.
   const script = join(home, windows ? "install.ps1" : "install.sh");
@@ -118,7 +138,7 @@ try {
   payload = bytes;
   await run(install);
   assert.equal(await run([...cli, "--version"]), `xcsync ${version}`);
-  const { root } = paths();
+  const { root, entry } = paths();
   assert.equal(root, join(config, "opencode", "xcsync"));
   mkdirSync(root, { recursive: true });
   await run(["opencode", "service", "set", "port", String(server.port! + 1)]);
@@ -169,10 +189,64 @@ try {
   assert.match(await run([...cli, "status"]), /503/);
   await checkModels(ids);
   assert.equal(requests, 3);
+  if (windows) {
+    originalUserPath = await powershell(
+      "[Environment]::GetEnvironmentVariable('Path','User')",
+    );
+    const pathEntries = originalUserPath
+      .split(";")
+      .filter((item) => item.trim());
+    if (
+      !pathEntries.some(
+        (item) =>
+          item.replace(/[\\/]+$/, "").toLowerCase() ===
+          dirname(installed).toLowerCase(),
+      )
+    )
+      pathEntries.push(dirname(installed));
+    await powershell(
+      `[Environment]::SetEnvironmentVariable('Path', ${quotePowerShell(pathEntries.join(";"))}, 'User')`,
+    );
+  }
+  await run([...cli, "uninstall"], 1);
+  assert.equal(existsSync(root), true);
+  assert.equal(existsSync(entry), true);
+  assert.equal(
+    (await c.credential.list()).some(
+      (item) => item.integrationID === "xcsync-ci",
+    ),
+    true,
+  );
+  await run([...cli, "uninstall", "--yes"]);
+  await checkModels([]);
+  const cleanupDeadline = Date.now() + 10000;
+  let remainingPathEntries = "0";
+  do {
+    if (windows)
+      remainingPathEntries = await powershell(
+        `$dir = ${quotePowerShell(dirname(installed))}; $path = [Environment]::GetEnvironmentVariable('Path','User'); $found = @($path -split ';' | Where-Object { $_.Trim().TrimEnd([char]92) -ieq $dir.TrimEnd([char]92) }); Write-Output $found.Count`,
+      );
+    if (!installedFiles.some(existsSync) && remainingPathEntries === "0") break;
+    await Bun.sleep(100);
+  } while (Date.now() < cleanupDeadline);
+  assert.equal(installedFiles.some(existsSync), false);
+  assert.equal(existsSync(entry), false);
+  assert.equal(existsSync(root), false);
+  assert.equal(
+    (await c.credential.list()).some((item) =>
+      item.integrationID.startsWith("xcsync-"),
+    ),
+    false,
+  );
+  assert.equal(remainingPathEntries, "0");
   console.log(
-    `${target} ${version} passed install, update, discovery, rotation and outage checks`,
+    `${target} ${version} passed install, update, sync, outage and uninstall checks`,
   );
 } finally {
   server.stop(true);
   if (started) await run(["opencode", "service", "stop"]);
+  if (windows && originalUserPath !== undefined)
+    await powershell(
+      `[Environment]::SetEnvironmentVariable('Path', ${quotePowerShell(originalUserPath)}, 'User')`,
+    );
 }

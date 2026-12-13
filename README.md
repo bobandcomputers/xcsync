@@ -58,6 +58,7 @@ bun run start
 | <span dir="ltr"><code>xcsync status</code></span> | نمایش تعداد مدل‌های فعال، آخرین بررسی موفق و خطاها |
 | <span dir="ltr"><code>xcsync providers</code></span> | تغییر مدل‌ها، فاصلهٔ همگام‌سازی یا کلید، یا حذف حساب |
 | <span dir="ltr"><code>xcsync restore</code></span> | برگرداندن انتخاب مدل و فاصلهٔ همگام‌سازی قبلی حساب‌های موجود |
+| <span dir="ltr"><code>xcsync uninstall</code></span> | حذف حساب‌ها، افزونه، داده‌ها و فایل‌های نصب‌شدهٔ <span dir="ltr">xcsync</span> |
 
 ## همگام‌سازی چطور کار می‌کند
 
@@ -71,7 +72,7 @@ bun run start
 
 <span dir="ltr">OpenCode</span> کلیدها را در پایگاه دادهٔ محلی اطلاعات ورود نگه می‌دارد. فرمان <span dir="ltr"><code>opencode debug paths config</code></span> مسیر پوشه‌ای را نشان می‌دهد که <span dir="ltr"><code>plugins/xcsync/index.js</code></span> و پوشهٔ <span dir="ltr"><code>xcsync/</code></span> در آن قرار دارند. پوشهٔ <span dir="ltr"><code>xcsync/</code></span> تنظیمات، یک نسخهٔ پشتیبان و شناسه‌های ذخیره‌شدهٔ مدل‌ها را نگه می‌دارد. راهنمای تعاملی فایل‌های <span dir="ltr"><code>opencode.json</code></span> و <span dir="ltr"><code>opencode.jsonc</code></span> را تغییر نمی‌دهد. دربارهٔ نگهداری کلیدها در [<span dir="ltr">SECURITY.md</span>](SECURITY.md) بخوانید.
 
-برای به‌روزرسانی، نصب‌کننده را دوباره اجرا کنید و سپس <span dir="ltr"><code>xcsync sync</code></span> را بزنید تا افزونه هم به‌روز شود. برای حذف برنامه، ابتدا هر حساب را از <span dir="ltr"><code>xcsync providers</code></span> حذف کنید. با حذف آخرین حساب، افزونه هم حذف می‌شود. سپس پوشهٔ دادهٔ <span dir="ltr"><code>xcsync/</code></span> را پاک کنید. راه‌انداز، فایل <span dir="ltr"><code>xcsync.js</code></span> و فایل‌های <span dir="ltr"><code>.sha256</code></span> را از <span dir="ltr"><code>~/.local/bin</code></span> در لینوکس یا <span dir="ltr"><code>%LOCALAPPDATA%\Programs\xcsync</code></span> در ویندوز حذف کنید. در ویندوز، مسیر برنامه را از <span dir="ltr"><code>Path</code></span> کاربر هم بردارید.
+برای به‌روزرسانی، نصب‌کننده را دوباره اجرا کنید و سپس <span dir="ltr"><code>xcsync sync</code></span> را بزنید تا افزونه هم به‌روز شود. برای حذف کامل، <span dir="ltr"><code>xcsync uninstall</code></span> را اجرا و تأیید کنید. این فرمان همهٔ کلیدهای <span dir="ltr">xcsync</span> را از اطلاعات ورود <span dir="ltr">OpenCode</span>، افزونه، تنظیمات، نسخهٔ پشتیبان، حافظهٔ نهان مدل‌ها، راه‌انداز، بسته و فایل‌های بررسی صحت را حذف می‌کند. در ویندوز، مسیر نصب را از <span dir="ltr"><code>Path</code></span> کاربر هم برمی‌دارد. برای اجرای آگاهانه و بدون پرسش تأیید، از <span dir="ltr"><code>xcsync uninstall --yes</code></span> استفاده کنید. خود <span dir="ltr">OpenCode</span> و ارائه‌دهندگان دیگر حذف نمی‌شوند.
 
 ## ساخت و بررسی کد منبع
 

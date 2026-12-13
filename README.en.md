@@ -45,6 +45,7 @@ Repeat setup with a different ID to connect another account. Each account has it
 | `xcsync status`    | Shows enabled counts, last successful checks and errors                        |
 | `xcsync providers` | Changes selections, intervals or keys, or removes an account                   |
 | `xcsync restore`   | Restores the previous selection and interval preferences for existing accounts |
+| `xcsync uninstall` | Removes xcsync accounts, plugin, data and installed files                       |
 
 ## How refresh works
 
@@ -58,7 +59,7 @@ If the endpoint times out, returns an error, or sends an empty or invalid list, 
 
 OpenCode saves keys in its local credential database. `opencode debug paths config` shows the directory containing `plugins/xcsync/index.js` and `xcsync/` with preferences, a one-step backup and cached model IDs. The wizard leaves `opencode.json` and `opencode.jsonc` untouched. See [SECURITY.md](SECURITY.md) for credential handling.
 
-To update, rerun the installer and run `xcsync sync` to update the plugin. To uninstall, remove each account in `xcsync providers` first. Removing the last account removes the plugin. Delete the `xcsync/` data directory. Remove the launcher, `xcsync.js` and their `.sha256` files from `~/.local/bin` on Linux or `%LOCALAPPDATA%\Programs\xcsync` on Windows. On Windows also remove that folder from your user Path.
+To update, rerun the installer and run `xcsync sync` to update the plugin. Run `xcsync uninstall` to remove all xcsync API keys from OpenCode, the xcsync plugin, saved settings, backup and model cache, plus the launcher, bundle and checksum files. It removes the install directory from the Windows user Path. The command asks for confirmation; `xcsync uninstall --yes` skips the prompt for deliberate scripted use. OpenCode and its other providers are left installed.
 
 ## Install and run from source
 
