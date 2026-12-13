@@ -1,6 +1,7 @@
-import { Model, Provider, Plugin } from "@opencode/plugin";
+import { Provider, Plugin } from "@opencode/plugin";
 import { Problem } from "../discovery";
 import { cached, profiles, visible, idFor } from "../state";
+import { modelInfo } from "./model";
 import { refresh } from "./refresh";
 
 declare const XCSYNC_ROOT: string;
@@ -17,6 +18,9 @@ export default Plugin.define({
       }));
     let list = load();
     await ctx.provider.transform((editor) => {
+      const catalog = editor
+        .list()
+        .flatMap((provider) => [...provider.models.values()]);
       for (const { p, ids } of list) {
         const id = Provider.ID.make(idFor(p.name));
         if (editor.get(id)) continue;
@@ -29,7 +33,7 @@ export default Plugin.define({
               (p.protocol === "responses" ? "/responses" : ""),
             settings: { baseURL: p.base },
           },
-          models: ids.map((raw) => Model.Info.default(id, Model.ID.make(raw))),
+          models: ids.map((raw) => modelInfo(id, raw, catalog)),
         });
       }
     });

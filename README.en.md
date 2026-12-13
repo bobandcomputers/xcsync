@@ -50,7 +50,7 @@ Repeat setup with a different ID to connect another account. Each account has it
 
 While the OpenCode plugin is loaded, it refreshes every 5, 15, 30 or 60 minutes. You can exit xcsync after setup. Manual mode fetches the list during setup, after a key replacement, or when you run `xcsync sync`. A failed sync returns a nonzero exit code.
 
-Discovery sends a bearer-authenticated `GET` to the base URL plus `/models`. It expects a complete list such as `{"data":[{"id":"org/model"}]}`. Discovery makes no inference calls. Some providers list models that cannot chat or call tools. Choose individual models if the list includes those. The plugin uses OpenCode's default model capabilities and limits.
+Discovery sends a bearer-authenticated `GET` to the base URL plus `/models`. It expects a complete list such as `{"data":[{"id":"org/model"}]}`. Discovery makes no inference calls. For an exact model-ID match, the plugin reuses variants and tool-call capability already known to OpenCode. Unmatched models use OpenCode's defaults, including the default assumption that tools are supported. xcsync does not test whether a model or endpoint actually supports chat or tool calls.
 
 If the endpoint times out, returns an error, or sends an empty or invalid list, xcsync keeps the last successful list. Check `xcsync status` for details. For HTTP 401 or 403, check account permissions or replace the key. For HTTP 404, check whether the URL needs `/v1`. Use HTTPS except for local development on loopback. Redirects and paginated inventories are unsupported.
 
