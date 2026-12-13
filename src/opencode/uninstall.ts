@@ -1,5 +1,11 @@
-import { existsSync, readFileSync, rmSync, rmdirSync } from "node:fs";
-import { homedir } from "node:os";
+import {
+  existsSync,
+  readFileSync,
+  rmSync,
+  rmdirSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { CredentialApi } from "@opencode/client/promise/api";
 import { Problem } from "../discovery";
@@ -47,6 +53,26 @@ function removeInstalledProgram() {
   }
 
   const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
+  for (const file of files) {
+    try {
+      rmSync(file, { force: true });
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== "EBUSY" && code !== "EPERM") throw error;
+    }
+  }
+  try {
+    rmdirSync(directory);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "ENOTEMPTY" && code !== "ENOENT" && code !== "EBUSY")
+      throw error;
+  }
+
+  const helper = join(
+    tmpdir(),
+    `xcsync-uninstall-${process.pid}-${Date.now()}.ps1`,
+  );
   const script = [
     "$ErrorActionPreference = 'SilentlyContinue'",
     `Wait-Process -Id ${process.pid} -ErrorAction SilentlyContinue`,
@@ -59,20 +85,18 @@ function removeInstalledProgram() {
     "  $remaining = @($path -split ';' | Where-Object { $_.Trim().TrimEnd([char]92) -ine $directory.TrimEnd([char]92) })",
     "  [Environment]::SetEnvironmentVariable('Path', ($remaining -join ';'), 'User')",
     "}",
+    `Remove-Item -LiteralPath ${quote(helper)} -Force -ErrorAction SilentlyContinue`,
   ].join("\n");
-  const child = Bun.spawn(
-    [
-      "powershell.exe",
-      "-NoProfile",
-      "-NonInteractive",
-      "-WindowStyle",
-      "Hidden",
-      "-EncodedCommand",
-      Buffer.from(script, "utf16le").toString("base64"),
-    ],
-    { detached: true, stdio: ["ignore", "ignore", "ignore"] },
+  writeFileSync(helper, script);
+  const starter = [
+    "$ErrorActionPreference = 'Stop'",
+    `Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @('-NoProfile', '-NonInteractive', '-File', ${quote(helper)})`,
+  ].join("\n");
+  const result = Bun.spawnSync(
+    ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", starter],
+    { stdio: ["ignore", "ignore", "ignore"] },
   );
-  child.unref();
+  if (result.exitCode) rmSync(helper, { force: true });
   return true;
 }
 
