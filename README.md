@@ -1,78 +1,92 @@
+<div dir="rtl">
+
 # xcsync
 
-[English](README.md) | [فارسی](README.fa.md)
+[English](README.en.md) | فارسی
 
-Keep OpenCode's `/models` picker in sync with an OpenAI-compatible API. When your provider rotates its catalog, xcsync hides missing models and brings your selections back when they return.
+xcsync فهرست مدل‌های `/models` در OpenCode را با APIهای سازگار با OpenAI همگام می‌کند. اگر مدلی موقتاً در فهرست ارائه‌دهنده نباشد، xcsync آن را پنهان می‌کند و انتخاب شما را برای زمان بازگشت مدل نگه می‌دارد.
 
-Requires the native [OpenCode](https://opencode.ai/docs/) v2.4.3 or newer v2 executable on `PATH`. xcsync uses OpenCode's embedded Bun runtime through `BUN_BE_BUN=1`. You don't need a separate Bun installation. Builds without that runtime mode are incompatible.
+برای اجرای xcsync، [OpenCode](https://opencode.ai/docs/) بومی نسخهٔ ۲.۴.۳ یا نسخه‌ای جدیدتر از شاخهٔ ۲ باید در `PATH` باشد. نصب جداگانهٔ Bun لازم نیست؛ xcsync از محیط اجرای داخلی OpenCode با `BUN_BE_BUN=1` استفاده می‌کند. نسخه‌هایی که این حالت را فعال نکنند سازگار نیستند.
 
-## Install
+## نصب
 
-The installers download the same `xcsync.js` bundle from [GitHub Releases](https://github.com/bobandcomputers/xcsync/releases/latest), verify `SHA256SUMS`, and create the `xcsync` command. Before the first release, [build from source](#build-from-source).
+نصب‌کننده‌ها فایل `xcsync.js` را از [نسخه‌های منتشرشده در GitHub](https://github.com/bobandcomputers/xcsync/releases/latest) می‌گیرند، مقدار SHA-256 آن را با `SHA256SUMS` تطبیق می‌دهند و فرمان `xcsync` را می‌سازند.
 
-**Linux x64 or ARM64** with glibc
+### لینوکس x64 یا ARM64 با glibc
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/bobandcomputers/xcsync/main/scripts/install.sh | sh
 ```
 
-**Windows x64 or ARM64** in PowerShell
+### ویندوز x64 یا ARM64 در PowerShell
 
 ```powershell
 Invoke-Expression (Invoke-RestMethod https://raw.githubusercontent.com/bobandcomputers/xcsync/main/scripts/install.ps1)
 ```
 
-If you previously installed `xcsync.exe` on Windows, remove it before running the installer.
+اگر قبلاً نسخهٔ قدیمی `xcsync.exe` را در ویندوز نصب کرده‌اید، پیش از اجرای نصب‌کننده آن را حذف کنید.
 
-## Connect an account
+### نصب و اجرا از کد منبع
 
-1. Run `xcsync`. Choose **Set up a provider** and **OpenCode**.
-2. Give the account a short ID such as `work`. Enter your provider's base URL, including the API version if needed, for example `https://api.example.com/v1`. Check the displayed address before entering your key in the masked prompt.
-3. Choose **Chat Completions** or **Responses API** according to your provider's documentation.
-4. Follow the entire catalog or search for individual models. Use the arrow keys to move, Tab to toggle a model and Enter to confirm.
-5. Choose a refresh interval or manual updates. Confirm to save the account in OpenCode.
-6. Open `/models` in OpenCode and choose a model under `work`. The full model reference starts with `xcsync-work/`. Allow a few seconds for changes to appear. Use `/reload` if needed.
-
-Repeat setup with another ID to connect a second account. Each account has its own model selection and key. Existing providers and the session's model choice stay under your control.
-
-## Commands
-
-| Command            | What it does                                                                   |
-| ------------------ | ------------------------------------------------------------------------------ |
-| `xcsync`           | Opens the wizard                                                               |
-| `xcsync configure` | Connects another provider                                                      |
-| `xcsync sync`      | Refreshes all accounts and prints added and missing IDs                        |
-| `xcsync status`    | Shows enabled counts, last successful checks and errors                        |
-| `xcsync providers` | Changes selections, intervals or keys, or removes an account                   |
-| `xcsync restore`   | Restores the previous selection and interval preferences for existing accounts |
-
-## How refresh works
-
-An OpenCode plugin refreshes every 5, 15, 30 or 60 minutes while loaded. You can close the wizard. Manual mode only fetches on setup, key replacement and `xcsync sync`. The CLI returns a nonzero exit code if a sync fails.
-
-Discovery sends a bearer-authenticated `GET` to the base URL plus `/models`. It expects a complete list such as `{"data":[{"id":"org/model"}]}`. Discovery makes no inference calls. Some providers list models that cannot chat or call tools. Choose individual models if the list includes those. The plugin uses OpenCode's default model capabilities and limits.
-
-If the endpoint times out, returns an error, or sends an empty or invalid list, xcsync keeps the last successful list. Check `xcsync status` for details. For HTTP 401 or 403, check account permissions or replace the key. For HTTP 404, check whether the URL needs `/v1`. Use HTTPS except for local development on loopback. Redirects and paginated inventories are unsupported.
-
-## Storage, updates and removal
-
-OpenCode saves keys in its local credential database. `opencode debug paths config` shows the directory containing `plugins/xcsync/index.js` and `xcsync/` with preferences, a one-step backup and cached model IDs. The wizard leaves `opencode.json` and `opencode.jsonc` untouched. See [SECURITY.md](SECURITY.md) for credential handling.
-
-To update, rerun the installer and run `xcsync sync` to update the plugin. To uninstall, remove each account in `xcsync providers` first. Removing the last account removes the plugin. Delete the `xcsync/` data directory. Remove the launcher, `xcsync.js` and their `.sha256` files from `~/.local/bin` on Linux or `%LOCALAPPDATA%\Programs\xcsync` on Windows. On Windows also remove that folder from your user Path.
-
-## Build from source
-
-Install [Bun](https://bun.com) 1.4.4, then run these commands from the repository root.
+برای اجرای xcsync از یک نسخهٔ محلی از مخزن، Git و [Bun](https://bun.com) نسخهٔ ۱.۴.۴ را نصب کنید و این فرمان‌ها را اجرا کنید:
 
 ```sh
+git clone https://github.com/bobandcomputers/xcsync.git
+cd xcsync
 bun install --frozen-lockfile
+bun run start
+```
+
+## اتصال حساب
+
+۱. `xcsync` را اجرا کنید و گزینه‌های **Set up a provider** و **OpenCode** را انتخاب کنید.
+۲. یک شناسهٔ کوتاه مثل `work` برای حساب بگذارید. نشانی پایهٔ API ارائه‌دهنده را وارد کنید و اگر لازم است نسخهٔ API را هم بنویسید، مثلاً `https://api.example.com/v1`. پیش از وارد کردن کلید در ورودی مخفی، نشانی نمایش‌داده‌شده را بررسی کنید.
+۳. با توجه به مستندات ارائه‌دهنده، **Chat Completions** یا **Responses API** را انتخاب کنید.
+۴. همهٔ مدل‌ها را انتخاب کنید یا نام مدل‌ها را جست‌وجو کنید. با کلیدهای جهت‌دار جابه‌جا شوید، با `Tab` مدل را انتخاب یا از انتخاب خارج کنید و با `Enter` تأیید کنید.
+۵. فاصلهٔ همگام‌سازی را انتخاب کنید یا به‌روزرسانی دستی را فعال کنید، سپس تنظیمات را ذخیره کنید.
+۶. در OpenCode دستور `/models` را باز کنید و زیر حساب `work` یک مدل را انتخاب کنید. شناسهٔ کامل مدل با `xcsync-work/` شروع می‌شود. اگر تغییرات را ندیدید، چند ثانیه صبر کنید و سپس `/reload` را اجرا کنید.
+
+برای افزودن حساب دیگر، این مراحل را با شناسه‌ای متفاوت تکرار کنید. هر حساب کلید و انتخاب مدل جداگانه دارد. xcsync به ارائه‌دهندگان دیگر یا مدل انتخاب‌شده برای نشست شما دست نمی‌زند.
+
+## فرمان‌ها
+
+| فرمان | کاربرد |
+| --- | --- |
+| `xcsync` | باز کردن راهنمای تعاملی |
+| `xcsync configure` | افزودن ارائه‌دهنده |
+| `xcsync sync` | به‌روزرسانی همهٔ حساب‌ها و نمایش شناسه‌های اضافه‌شده یا ناپدیدشده |
+| `xcsync status` | نمایش تعداد مدل‌های فعال، آخرین بررسی موفق و خطاها |
+| `xcsync providers` | تغییر مدل‌ها، فاصلهٔ همگام‌سازی یا کلید، یا حذف حساب |
+| `xcsync restore` | برگرداندن انتخاب مدل و فاصلهٔ همگام‌سازی قبلی حساب‌های موجود |
+
+## همگام‌سازی چطور کار می‌کند
+
+وقتی افزونهٔ OpenCode فعال است، فهرست مدل‌ها هر ۵، ۱۵، ۳۰ یا ۶۰ دقیقه به‌روز می‌شود. پس از راه‌اندازی می‌توانید از xcsync خارج شوید. در حالت دستی، xcsync فقط هنگام راه‌اندازی، تعویض کلید یا اجرای `xcsync sync` فهرست را می‌گیرد. اگر همگام‌سازی شکست بخورد، CLI با کد خروج غیرصفر پایان می‌یابد.
+
+xcsync برای دریافت مدل‌ها، با احراز هویت Bearer یک درخواست `GET` به نشانی پایه به‌اضافهٔ `/models` می‌فرستد. پاسخ باید فهرست کامل مدل‌ها باشد، مانند `{"data":[{"id":"org/model"}]}`. این درخواست‌ها هیچ متنی تولید نمی‌کنند. بعضی ارائه‌دهندگان مدل‌هایی را نشان می‌دهند که گفت‌وگو یا فراخوانی ابزار را پشتیبانی نمی‌کنند؛ در این حالت مدل‌ها را جداگانه انتخاب کنید. افزونه از قابلیت‌ها و محدودیت‌های پیش‌فرض مدل در OpenCode استفاده می‌کند.
+
+اگر نشانی پاسخ ندهد، خطا برگرداند یا فهرستی خالی یا نامعتبر بفرستد، xcsync آخرین فهرست موفق را نگه می‌دارد. برای دیدن جزئیات `xcsync status` را اجرا کنید. برای خطای HTTP 401 یا 403، مجوز حساب را بررسی کنید یا کلید را عوض کنید. برای خطای 404، بررسی کنید نشانی پایه مسیر درست، مثلاً `/v1` را داشته باشد. به‌جز آزمایش روی دستگاه خودتان، از HTTPS استفاده کنید. تغییرمسیرهای HTTP و فهرست‌های صفحه‌بندی‌شده پشتیبانی نمی‌شوند.
+
+## ذخیره‌سازی، به‌روزرسانی و حذف
+
+OpenCode کلیدها را در پایگاه دادهٔ محلی اطلاعات ورود نگه می‌دارد. `opencode debug paths config` مسیر پوشه‌ای را نشان می‌دهد که `plugins/xcsync/index.js` و پوشهٔ `xcsync/` در آن قرار دارند. پوشهٔ `xcsync/` تنظیمات، یک نسخهٔ پشتیبان و شناسه‌های ذخیره‌شدهٔ مدل‌ها را نگه می‌دارد. راهنمای تعاملی فایل‌های `opencode.json` و `opencode.jsonc` را تغییر نمی‌دهد. دربارهٔ نگهداری کلیدها در [SECURITY.md](SECURITY.md) بخوانید.
+
+برای به‌روزرسانی، نصب‌کننده را دوباره اجرا کنید و سپس `xcsync sync` را بزنید تا افزونه هم به‌روز شود. برای حذف برنامه، ابتدا هر حساب را از `xcsync providers` حذف کنید. با حذف آخرین حساب، افزونه هم حذف می‌شود. سپس پوشهٔ دادهٔ `xcsync/` را پاک کنید. راه‌انداز، فایل `xcsync.js` و فایل‌های `.sha256` را از `~/.local/bin` در لینوکس یا `%LOCALAPPDATA%\Programs\xcsync` در ویندوز حذف کنید. در ویندوز، مسیر برنامه را از `Path` کاربر هم بردارید.
+
+## ساخت و بررسی کد منبع
+
+از پوشهٔ اصلی مخزن این فرمان‌ها را اجرا کنید:
+
+```sh
 bun run check
 bun test
 bun run build
 ```
 
-Run `bun dist/xcsync.js` or use `bun run start` for development. See [CONTRIBUTING.md](CONTRIBUTING.md) for release instructions.
+برای اجرای بستهٔ ساخته‌شده، `bun dist/xcsync.js` را بزنید. راهنمای انتشار در [CONTRIBUTING.md](CONTRIBUTING.md) است.
 
-## License
+## مجوز
 
 [MIT](LICENSE)
+
+</div>
