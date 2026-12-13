@@ -69,6 +69,9 @@ function removeInstalledProgram() {
       throw error;
   }
 
+  const shell = Bun.which("pwsh") ?? Bun.which("powershell.exe");
+  if (!shell)
+    throw new Problem("PowerShell is required to finish Windows uninstall.");
   const helper = join(
     tmpdir(),
     `xcsync-uninstall-${process.pid}-${Date.now()}.ps1`,
@@ -90,10 +93,10 @@ function removeInstalledProgram() {
   writeFileSync(helper, script);
   const starter = [
     "$ErrorActionPreference = 'Stop'",
-    `Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @('-NoProfile', '-NonInteractive', '-File', ${quote(helper)})`,
+    `Start-Process -FilePath ${quote(shell)} -WindowStyle Hidden -ArgumentList @('-NoProfile', '-NonInteractive', '-File', ${quote(helper)})`,
   ].join("\n");
   const result = Bun.spawnSync(
-    ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", starter],
+    [shell, "-NoProfile", "-NonInteractive", "-Command", starter],
     { stdio: ["ignore", "ignore", "ignore"] },
   );
   if (result.exitCode) rmSync(helper, { force: true });
