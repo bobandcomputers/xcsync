@@ -61,9 +61,9 @@ jobs:
         run: |
           if ($env:TARGET -like 'windows-*') {
             $archive = "opencode-$env:TARGET.zip"
-          else
+          } else {
             $archive = "opencode-$env:TARGET.tar.gz"
-          fi
+          }
           Invoke-WebRequest -Uri "https://github.com/anomalyco/opencode/releases/download/v2.4.3/$archive" -OutFile $archive
           $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actual -ne $env:SHA256) { throw "Checksum mismatch for $archive" }
