@@ -1,0 +1,76 @@
+# xcsync
+
+Keep OpenCode's `/models` picker in sync with an OpenAI-compatible API. When your provider rotates its catalog, xcsync hides missing models and brings your selections back when they return.
+
+Requires [OpenCode](https://opencode.ai/docs/) v2.4.3 or later in the v2 series, installed locally and available on `PATH`. The executable includes its runtime.
+
+## Install
+
+Download a binary from [GitHub Releases](https://github.com/bobandcomputers/xcsync/releases/latest) or use the installer for your platform. Before the first release, [build from source](#build-from-source).
+
+**Linux x64 or ARM64** with glibc
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/bobandcomputers/xcsync/main/scripts/install.sh | sh
+```
+
+**Windows x64** in PowerShell
+
+```powershell
+Invoke-Expression (Invoke-RestMethod https://raw.githubusercontent.com/bobandcomputers/xcsync/main/scripts/install.ps1)
+```
+
+The installers check the binary against `SHA256SUMS`. If another program already uses the `xcsync` command, download the portable binary and give it another name. On Linux, make the downloaded file executable with `chmod +x`.
+
+## Connect an account
+
+1. Run `xcsync`. Choose **Set up a provider** and **OpenCode**.
+2. Give the account a short ID such as `work`. Enter your provider's base URL, including the API version if needed, for example `https://api.example.com/v1`. Check the displayed address before entering your key in the masked prompt.
+3. Choose **Chat Completions** or **Responses API** according to your provider's documentation.
+4. Follow the entire catalog or search for individual models. Use the arrow keys to move, Tab to toggle a model and Enter to confirm.
+5. Choose a refresh interval or manual updates. Confirm to save the account in OpenCode.
+6. Open `/models` in OpenCode and choose a model under `work`. The full model reference starts with `xcsync-work/`. Allow a few seconds for changes to appear. Use `/reload` if needed.
+
+Repeat setup with another ID to connect a second account. Each account has its own model selection and key. Existing providers and the session's model choice stay under your control.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `xcsync` | Opens the wizard |
+| `xcsync configure` | Connects another provider |
+| `xcsync sync` | Refreshes all accounts and prints added and missing IDs |
+| `xcsync status` | Shows enabled counts, last successful checks and errors |
+| `xcsync providers` | Changes selections, intervals or keys, or removes an account |
+| `xcsync restore` | Restores the previous selection and interval preferences for existing accounts |
+
+## How refresh works
+
+An OpenCode plugin refreshes every 5, 15, 30 or 60 minutes while loaded. You can close the wizard. Manual mode only fetches on setup, key replacement and `xcsync sync`. The CLI returns a nonzero exit code if a sync fails.
+
+Discovery sends a bearer-authenticated `GET` to the base URL plus `/models`. It expects a complete list such as `{"data":[{"id":"org/model"}]}`. Discovery makes no inference calls. Some providers list models that cannot chat or call tools. Choose individual models if the list includes those. The plugin uses OpenCode's default model capabilities and limits.
+
+If the endpoint times out, returns an error, or sends an empty or invalid list, xcsync keeps the last successful list. Check `xcsync status` for details. For HTTP 401 or 403, check account permissions or replace the key. For HTTP 404, check whether the URL needs `/v1`. Use HTTPS except for local development on loopback. Redirects and paginated inventories are unsupported.
+
+## Storage, updates and removal
+
+OpenCode saves keys in its local credential database. `opencode debug paths config` shows the directory containing `plugins/xcsync/index.js` and `xcsync/` with preferences, a one-step backup and cached model IDs. The wizard leaves `opencode.json` and `opencode.jsonc` untouched. See [SECURITY.md](SECURITY.md) for credential handling.
+
+To update, rerun the installer and run `xcsync sync` to update the plugin. To uninstall, remove each account in `xcsync providers` first. Removing the last account removes the plugin. Delete the `xcsync/` data directory and the executable with its `.sha256` file from `~/.local/bin` on Linux or `%LOCALAPPDATA%\Programs\xcsync` on Windows. On Windows also remove that folder from your user Path.
+
+## Build from source
+
+Install [Bun](https://bun.com) 1.4.4, then run these commands from the repository root.
+
+```sh
+bun install --frozen-lockfile
+bun run check
+bun test
+bun run build
+```
+
+Run the binary for your platform in `dist/` or use `bun run start` for development. See [CONTRIBUTING.md](CONTRIBUTING.md) for release instructions.
+
+## License
+
+[MIT](LICENSE)

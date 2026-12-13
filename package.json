@@ -1,0 +1,23 @@
+{
+  "name": "xcsync",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "prepare-plugin": "bun build src/opencode/plugin.ts --target bun --external @opencode/plugin --outfile generated/plugin.js",
+    "start": "bun run prepare-plugin && bun src/cli.ts",
+    "check": "bun run prepare-plugin && tsc --noEmit",
+    "build": "bun run prepare-plugin && bun scripts/build.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "prettier": "3.10.2",
+    "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "@clack/prompts": "1.9.0",
+    "@opencode/client": "2.4.3",
+    "@opencode/plugin": "2.4.3"
+  }
+}
