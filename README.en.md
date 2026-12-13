@@ -4,7 +4,7 @@
 
 Keep OpenCode's `/models` picker in sync with an OpenAI-compatible API. When your provider rotates its catalog, xcsync hides missing models and brings your selections back when they return.
 
-Requires the native [OpenCode](https://opencode.ai/docs/) v2.4.3 or newer v2 executable on `PATH`. xcsync uses OpenCode's embedded Bun runtime through `BUN_BE_BUN=1`. You don't need a separate Bun installation. Builds without that runtime mode are incompatible.
+Requires the [OpenCode](https://opencode.ai/docs/) v2.4.3 or newer v2 CLI on `PATH`. The native installer and the official npm package are supported; the npm package installs the native OpenCode binary for your platform. xcsync uses OpenCode's embedded Bun runtime through `BUN_BE_BUN=1`, so you don't need a separate Bun installation.
 
 ## Install
 

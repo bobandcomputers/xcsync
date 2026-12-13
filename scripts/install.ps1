@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $dir = Join-Path $env:LOCALAPPDATA 'Programs\xcsync'
 $target = Join-Path $dir 'xcsync.js'
 $launcher = Join-Path $dir 'xcsync.cmd'
-if (!(Get-Command opencode.exe -ErrorAction SilentlyContinue)) { throw 'Install the native OpenCode executable first.' }
+if (!(Get-Command opencode -CommandType Application -ErrorAction SilentlyContinue)) { throw 'Install the OpenCode CLI first and make sure opencode is on PATH.' }
 $existing = Get-Command xcsync -ErrorAction SilentlyContinue
 if ($existing -and $existing.Source -ne $launcher) { throw 'Remove the previous xcsync executable before installing.' }
 foreach ($file in $target,$launcher) {
@@ -27,7 +27,7 @@ try {
 @echo off
 setlocal
 set "BUN_BE_BUN=1"
-opencode.exe --no-env-file --no-install --config=NUL "%~dp0xcsync.js" %*
+"%ComSpec%" /d /c opencode --no-env-file --no-install --config=NUL "%~dp0xcsync.js" %*
 exit /b %errorlevel%
 '@ | Set-Content -Encoding Ascii $launcher
   Set-Content "$launcher.sha256" (Get-FileHash $launcher).Hash

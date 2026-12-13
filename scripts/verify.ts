@@ -16,6 +16,7 @@ import { fallback } from "@opencode/client/service";
 
 const windows = process.platform === "win32";
 const target = `${windows ? "windows" : "linux"}-${process.arch}`;
+const opencode = windows ? ["cmd.exe", "/d", "/c", "opencode"] : ["opencode"];
 assert.equal(
   process.argv[2],
   target,
@@ -141,7 +142,7 @@ try {
   const { root, entry } = paths();
   assert.equal(root, join(config, "opencode", "xcsync"));
   mkdirSync(root, { recursive: true });
-  await run(["opencode", "service", "set", "port", String(server.port! + 1)]);
+  await run([...opencode, "service", "set", "port", String(server.port! + 1)]);
   let c = await client();
   started = true;
   const base = server.url.origin + "/v1";
@@ -177,7 +178,7 @@ try {
       await Bun.sleep(500);
     }
   }
-  await run(["opencode", "service", "stop"]);
+  await run([...opencode, "service", "stop"]);
   await run([...cli, "sync"]);
   c = await client();
   await checkModels(ids);
@@ -244,7 +245,7 @@ try {
   );
 } finally {
   server.stop(true);
-  if (started) await run(["opencode", "service", "stop"]);
+  if (started) await run([...opencode, "service", "stop"]);
   if (windows && originalUserPath !== undefined)
     await powershell(
       `[Environment]::SetEnvironmentVariable('Path', ${quotePowerShell(originalUserPath)}, 'User')`,

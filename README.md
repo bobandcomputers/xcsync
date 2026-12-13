@@ -6,7 +6,7 @@
 
 ابزار <span dir="ltr">xcsync</span> فهرست مدل‌های <span dir="ltr"><code>/models</code></span> در <span dir="ltr">OpenCode</span> را با رابط‌های سازگار با <span dir="ltr">OpenAI</span> همگام می‌کند. اگر مدلی موقتاً در فهرست ارائه‌دهنده نباشد، <span dir="ltr">xcsync</span> آن را پنهان می‌کند و انتخاب شما را برای زمان بازگشت مدل نگه می‌دارد.
 
-برای اجرای <span dir="ltr">xcsync</span>، <span dir="ltr">[OpenCode](https://opencode.ai/docs/)</span> بومی نسخهٔ ۲.۴.۳ یا نسخه‌ای جدیدتر از شاخهٔ ۲ باید در <span dir="ltr"><code>PATH</code></span> باشد. نصب جداگانهٔ <span dir="ltr">Bun</span> لازم نیست؛ <span dir="ltr">xcsync</span> از محیط اجرای داخلی <span dir="ltr">OpenCode</span> با <span dir="ltr"><code>BUN_BE_BUN=1</code></span> استفاده می‌کند. نسخه‌هایی که این حالت را فعال نکنند سازگار نیستند.
+برای اجرای <span dir="ltr">xcsync</span>، فرمان <span dir="ltr">[OpenCode](https://opencode.ai/docs/)</span> نسخهٔ ۲.۴.۳ یا نسخه‌ای جدیدتر از شاخهٔ ۲ باید در <span dir="ltr"><code>PATH</code></span> باشد. نصب‌کنندهٔ بومی و بستهٔ رسمی <span dir="ltr">npm</span> پشتیبانی می‌شوند؛ بستهٔ <span dir="ltr">npm</span> باینری بومی مناسب سیستم را نصب می‌کند. نصب جداگانهٔ <span dir="ltr">Bun</span> لازم نیست؛ <span dir="ltr">xcsync</span> از محیط اجرای داخلی <span dir="ltr">OpenCode</span> با <span dir="ltr"><code>BUN_BE_BUN=1</code></span> استفاده می‌کند.
 
 ## نصب
 
