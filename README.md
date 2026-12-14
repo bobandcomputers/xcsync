@@ -52,6 +52,15 @@ xcsync configure
 اگر مدل‌ها را نمی‌بینید، چند ثانیه صبر کنید و در <span dir="ltr">OpenCode</span> دستور <span dir="ltr"><code>/reload</code></span> را اجرا کنید.
 
 <details>
+<summary>آزمایش پاسخ مدل‌ها</summary>
+
+دستور <span dir="ltr"><code>xcsync providers</code></span> را اجرا کنید، ارائه‌دهنده را انتخاب کنید و گزینهٔ <span dir="ltr"><strong>Test model replies</strong></span> را بزنید. می‌توانید مدل‌های فعال، همهٔ مدل‌های فهرست یا چند مدل به انتخاب خودتان را آزمایش کنید. این آزمایش انتخاب مدل‌های شما را تغییر نمی‌دهد و در <span dir="ltr">OpenCode</span> گفت‌وگوی جدیدی ایجاد نمی‌کند.
+
+پس از تأیید شما، <span dir="ltr">OpenCode</span> با حساب شما نزد همان ارائه‌دهنده از هر مدل می‌خواهد سلام کند. متن پاسخ و مدت‌زمان پاسخ‌گویی هر مدل را می‌بینید. اگر مدلی متن تولید نکند یا بیش از ۶۰ ثانیه طول بکشد، پیام خطا می‌بینید. ممکن است ارائه‌دهنده برای هر درخواست هزینه بگیرد. برای توقف، <span dir="ltr"><code>Ctrl+C</code></span> را بزنید.
+
+</details>
+
+<details>
 <summary>فرمان‌ها، به‌روزرسانی و حذف</summary>
 
 | فرمان | کاربرد |
@@ -60,7 +69,7 @@ xcsync configure
 | <span dir="ltr"><code>xcsync configure</code></span> | افزودن ارائه‌دهنده |
 | <span dir="ltr"><code>xcsync sync</code></span> | به‌روزرسانی همهٔ حساب‌ها و نمایش شناسه‌های اضافه‌شده یا ناپدیدشده |
 | <span dir="ltr"><code>xcsync status</code></span> | نمایش تعداد مدل‌های فعال، آخرین بررسی موفق و خطاها |
-| <span dir="ltr"><code>xcsync providers</code></span> | تغییر مدل‌ها، فاصلهٔ همگام‌سازی یا کلید، یا حذف حساب |
+| <span dir="ltr"><code>xcsync providers</code></span> | آزمایش پاسخ مدل‌ها، تغییر مدل‌ها، فاصلهٔ همگام‌سازی یا کلید، یا حذف حساب |
 | <span dir="ltr"><code>xcsync restore</code></span> | برگرداندن انتخاب مدل و فاصلهٔ همگام‌سازی قبلی حساب‌های موجود |
 | <span dir="ltr"><code>xcsync uninstall</code></span> | حذف حساب‌ها، افزونه، داده‌ها و فایل‌های نصب‌شدهٔ <span dir="ltr">xcsync</span> |
 
@@ -75,7 +84,9 @@ xcsync configure
 
 وقتی افزونهٔ <span dir="ltr">OpenCode</span> فعال است، فهرست مدل‌ها هر ۵، ۱۵، ۳۰ یا ۶۰ دقیقه به‌روز می‌شود. پس از راه‌اندازی می‌توانید از <span dir="ltr">xcsync</span> خارج شوید. در حالت دستی، <span dir="ltr">xcsync</span> فقط هنگام راه‌اندازی، تعویض کلید یا اجرای <span dir="ltr"><code>xcsync sync</code></span> فهرست را می‌گیرد. اگر همگام‌سازی شکست بخورد، ابزار خط فرمان با کد خروج غیرصفر پایان می‌یابد.
 
-برای دریافت فهرست مدل‌ها، <span dir="ltr">xcsync</span> با احراز هویت <span dir="ltr">Bearer</span> یک درخواست <span dir="ltr"><code>GET</code></span> به نشانی پایه به‌اضافهٔ <span dir="ltr"><code>/models</code></span> می‌فرستد. پاسخ باید فهرست کامل مدل‌ها باشد، مانند <span dir="ltr"><code>{"data":[{"id":"org/model"}]}</code></span>. این درخواست‌ها هیچ متنی تولید نمی‌کنند. اگر شناسهٔ مدل دقیقاً با مدلی که <span dir="ltr">OpenCode</span> می‌شناسد مطابقت داشته باشد، افزونه گونه‌های مدل و قابلیت فراخوانی ابزار را از آن می‌گیرد. مدل‌های بدون تطبیق از پیش‌فرض‌های <span dir="ltr">OpenCode</span> استفاده می‌کنند که پشتیبانی ابزار را مفروض می‌گیرد. <span dir="ltr"><code>xcsync</code></span> پشتیبانی واقعی مدل یا رابط را با درخواست تولید آزمایش نمی‌کند.
+برای دریافت فهرست مدل‌ها، <span dir="ltr">xcsync</span> با احراز هویت <span dir="ltr">Bearer</span> یک درخواست <span dir="ltr"><code>GET</code></span> به نشانی پایه به‌اضافهٔ <span dir="ltr"><code>/models</code></span> می‌فرستد. پاسخ باید فهرست کامل مدل‌ها باشد، مانند <span dir="ltr"><code>{"data":[{"id":"org/model"}]}</code></span>. همگام‌سازی دستی و خودکار فقط فهرست مدل‌ها را می‌گیرند. گزینهٔ <span dir="ltr"><strong>Test model replies</strong></span> از طریق <span dir="ltr"><code>experimental.generate.text</code></span> در <span dir="ltr">OpenCode</span> و با قالب درخواستی که برای ارائه‌دهنده انتخاب کرده‌اید، پاسخ مدل‌ها را آزمایش می‌کند.
+
+اگر شناسهٔ مدل دقیقاً با مدلی که <span dir="ltr">OpenCode</span> می‌شناسد مطابقت داشته باشد، افزونه گونه‌های مدل و قابلیت فراخوانی ابزار را از آن می‌گیرد. مدل‌های بدون تطبیق از پیش‌فرض‌های <span dir="ltr">OpenCode</span> استفاده می‌کنند که پشتیبانی ابزار را مفروض می‌گیرد. آزمایش پاسخ فقط تولید متن را بررسی می‌کند.
 
 اگر نشانی پاسخ ندهد، خطا برگرداند یا فهرستی خالی یا نامعتبر بفرستد، <span dir="ltr">xcsync</span> آخرین فهرست موفق را نگه می‌دارد. برای دیدن جزئیات، <span dir="ltr"><code>xcsync status</code></span> را اجرا کنید. برای خطای <span dir="ltr">HTTP 401</span> یا <span dir="ltr">403</span>، مجوز حساب را بررسی کنید یا کلید را عوض کنید. برای خطای <span dir="ltr">404</span>، بررسی کنید نشانی پایه مسیر درست، مثلاً <span dir="ltr"><code>/v1</code></span> را داشته باشد. به‌جز آزمایش روی دستگاه خودتان، از <span dir="ltr">HTTPS</span> استفاده کنید. تغییرمسیرهای <span dir="ltr">HTTP</span> و فهرست‌های صفحه‌بندی‌شده پشتیبانی نمی‌شوند.
 

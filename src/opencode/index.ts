@@ -1,10 +1,15 @@
-import { join, isAbsolute } from "node:path";
+import { dirname, join, isAbsolute } from "node:path";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { Service } from "@opencode/client/service";
-import { OpenCode } from "@opencode/client";
+import {
+  OpenCode,
+  isProviderNotFoundError,
+  type CredentialEntry,
+  type ProviderApi,
+} from "@opencode/client";
 import plugin from "../../generated/plugin.js" with { type: "text" };
 import { Problem } from "../discovery";
-import { profiles, write, type Profile } from "../state";
+import { idFor, profiles, write, type Profile } from "../state";
 
 function openCodeCommand() {
   if (process.platform === "win32" && !Bun.which("opencode.exe"))
@@ -44,6 +49,46 @@ export async function client() {
     baseUrl: service.url,
     headers: Service.headers(service),
   });
+}
+export function providerKey(p: Profile, accounts: CredentialEntry[]) {
+  const account = accounts.find(
+    (a) =>
+      a.id === p.credential && a.integrationID === idFor(p.name) && a.active,
+  );
+  if (account?.value.type !== "key" || account.value.metadata?.base !== p.base)
+    throw new Problem("Check the saved account or replace the key.");
+  return account.value.key;
+}
+export async function testProvider(
+  providers: Pick<ProviderApi, "get">,
+  p: Profile,
+  root: string,
+) {
+  const providerID = idFor(p.name);
+  // Stateless generation loads plugins in OpenCode's config directory, independently of the current project.
+  const location = { directory: dirname(root) };
+  const signal = AbortSignal.timeout(5000);
+  while (!signal.aborted) {
+    try {
+      const { data } = await providers.get(
+        { providerID, location },
+        { signal },
+      );
+      if (
+        (data.integrationID ?? data.id) !== providerID ||
+        data.settings?.baseURL !== p.base
+      )
+        throw new Problem("Check the saved account and base URL in OpenCode.");
+      return providerID;
+    } catch (error) {
+      if (signal.aborted) break;
+      if (!isProviderNotFoundError(error)) throw error;
+      await Bun.sleep(200);
+    }
+  }
+  throw new Problem(
+    "Provider not registered in OpenCode. Run xcsync sync, then /reload in OpenCode.",
+  );
 }
 export function apply(next: Profile[], preferencesChanged = true) {
   const { root, entry } = paths();

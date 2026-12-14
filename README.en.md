@@ -38,6 +38,15 @@ xcsync configure
 If your models are missing, wait a few seconds and type `/reload` in OpenCode.
 
 <details>
+<summary>Test model replies</summary>
+
+Run `xcsync providers`, select a provider and choose **Test model replies**. Test enabled models, all listed models or just the ones you pick by name. This leaves your saved selection alone and creates no OpenCode chats.
+
+Once you confirm, OpenCode uses your account with that provider to ask each model to say hello. You’ll see the reply and response time, or an error if the model returns no text or takes longer than 60 seconds. Your provider may charge for each request. Press `Ctrl+C` to stop.
+
+</details>
+
+<details>
 <summary>Commands, updates and removal</summary>
 
 | Command            | What it does                                                                   |
@@ -46,7 +55,7 @@ If your models are missing, wait a few seconds and type `/reload` in OpenCode.
 | `xcsync configure` | Connects another provider                                                      |
 | `xcsync sync`      | Refreshes all accounts and prints added and missing IDs                        |
 | `xcsync status`    | Shows enabled counts, last successful checks and errors                        |
-| `xcsync providers` | Changes selections, intervals or keys, or removes an account                   |
+| `xcsync providers` | Tests replies, changes models, intervals or keys, or removes an account        |
 | `xcsync restore`   | Restores the previous selection and interval preferences for existing accounts |
 | `xcsync uninstall` | Removes xcsync accounts, plugin, data and installed files                       |
 
@@ -61,7 +70,9 @@ Windows and Linux (glibc) support x64 and ARM64. OpenCode can be installed direc
 
 While the OpenCode plugin is loaded, it refreshes every 5, 15, 30 or 60 minutes. You can exit xcsync after setup. Manual mode fetches the list during setup, after a key replacement, or when you run `xcsync sync`. A failed sync returns a nonzero exit code.
 
-Discovery sends a bearer-authenticated `GET` to the base URL plus `/models`. It expects a complete list such as `{"data":[{"id":"org/model"}]}`. Discovery makes no inference calls. For an exact model-ID match, the plugin reuses variants and tool-call capability already known to OpenCode. Unmatched models use OpenCode's defaults, including the default assumption that tools are supported. xcsync does not test whether a model or endpoint actually supports chat or tool calls.
+Discovery sends a bearer-authenticated `GET` to the base URL plus `/models`. It expects a complete list such as `{"data":[{"id":"org/model"}]}`. Sync and automatic refresh only fetch the list. **Test model replies** uses OpenCode’s stateless `experimental.generate.text` API with the provider’s configured request format.
+
+For an exact model-ID match, the plugin reuses variants and tool-call capability already known to OpenCode. Unmatched models use OpenCode's defaults, including the default assumption that tools are supported. The reply test checks text generation only.
 
 If the endpoint times out, returns an error, or sends an empty or invalid list, xcsync keeps the last successful list. Check `xcsync status` for details. For HTTP 401 or 403, check account permissions or replace the key. For HTTP 404, check whether the URL needs `/v1`. Use HTTPS except for local development on loopback. Redirects and paginated inventories are unsupported.
 

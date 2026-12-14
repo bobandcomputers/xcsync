@@ -10,8 +10,9 @@ import {
 import { tmpdir } from "node:os";
 import { resolve, join, dirname } from "node:path";
 import { version } from "../package.json";
-import { client, paths } from "../src/opencode";
-import { write } from "../src/state";
+import { checkModel } from "../src/model-check";
+import { client, paths, testProvider } from "../src/opencode";
+import { write, type Profile } from "../src/state";
 import { fallback } from "@opencode/client/service";
 
 const windows = process.platform === "win32";
@@ -75,21 +76,41 @@ const config = join(home, "config");
 const state = join(home, "state");
 process.chdir(home);
 assert.equal(fallback(), join(state, "opencode", "service.json"));
-let ids = ["first"];
+let ids = ["first", "org/hidden"];
 let offline = false;
 let payload = Buffer.from("old version");
 let requests = 0;
+const generations: string[] = [];
 const server = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
-  fetch(r) {
+  async fetch(r) {
     const path = new URL(r.url).pathname;
     if (path === "/" + asset) return new Response(payload);
     if (path === "/SHA256SUMS")
       return new Response(`${Bun.SHA256.hash(payload, "hex")}  ${asset}\n`);
-    if (path !== "/v1/models") return new Response("", { status: 404 });
     if (r.headers.get("authorization") !== "Bearer mock-key")
       return new Response("", { status: 401 });
+    if (path === "/v1/chat/completions" && r.method === "POST") {
+      const { model, stream } = (await r.json()) as {
+        model: string;
+        stream: boolean;
+      };
+      generations.push(model);
+      if (!stream) return new Response("", { status: 400 });
+      const chunk = {
+        choices: [
+          { index: 0, delta: { content: "Hello!" }, finish_reason: "stop" },
+        ],
+      };
+      return new Response(
+        `data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`,
+        {
+          headers: { "Content-Type": "text/event-stream" },
+        },
+      );
+    }
+    if (path !== "/v1/models") return new Response("", { status: 404 });
     requests++;
     return offline
       ? new Response("", { status: 503 })
@@ -142,7 +163,14 @@ try {
   const { root, entry } = paths();
   assert.equal(root, join(config, "opencode", "xcsync"));
   mkdirSync(root, { recursive: true });
-  await run([...opencode, "service", "set", "port", String(server.port! + 1)]);
+  const reservation = Bun.listen({
+    hostname: "127.0.0.1",
+    port: 0,
+    socket: { data() {} },
+  });
+  const servicePort = reservation.port;
+  reservation.stop(true);
+  await run([...opencode, "service", "set", "port", String(servicePort)]);
   let c = await client();
   started = true;
   const base = server.url.origin + "/v1";
@@ -151,19 +179,15 @@ try {
     value: { type: "key", key: "mock-key", metadata: { base } },
     activate: true,
   });
-  write(
-    join(root, "profiles.json"),
-    JSON.stringify([
-      {
-        name: "ci",
-        base,
-        credential: account.id,
-        protocol: "chat",
-        minutes: 0,
-        picks: null,
-      },
-    ]),
-  );
+  const profile: Profile = {
+    name: "ci",
+    base,
+    credential: account.id,
+    protocol: "chat",
+    minutes: 0,
+    picks: ["first", "org/second"],
+  };
+  write(join(root, "profiles.json"), JSON.stringify([profile]));
   async function checkModels(expected: string[]) {
     const deadline = Date.now() + 30000;
     for (;;) {
@@ -181,7 +205,14 @@ try {
   await run([...opencode, "service", "stop"]);
   await run([...cli, "sync"]);
   c = await client();
-  await checkModels(ids);
+  await checkModels(["first"]);
+  assert.deepEqual(generations, []);
+  const providerID = await testProvider(c.provider, profile, root);
+  const result = await checkModel(c, providerID, "org/hidden");
+  assert.equal(result.status, "replied", JSON.stringify(result));
+  assert.equal(result.message, "Hello!");
+  assert.deepEqual((await c.session.list()).data, []);
+  await checkModels(["first"]);
   ids = ["org/second"];
   await run([...cli, "sync"]);
   await checkModels(ids);
@@ -190,6 +221,7 @@ try {
   assert.match(await run([...cli, "status"]), /503/);
   await checkModels(ids);
   assert.equal(requests, 3);
+  assert.deepEqual(generations, ["org/hidden"]);
   if (windows) {
     originalUserPath = await powershell(
       "[Environment]::GetEnvironmentVariable('Path','User')",
@@ -241,7 +273,7 @@ try {
   );
   assert.equal(remainingPathEntries, "0");
   console.log(
-    `${target} ${version} passed install, update, sync, outage and uninstall checks`,
+    `${target} ${version} passed install, update, sync, model reply, outage and uninstall checks`,
   );
 } finally {
   server.stop(true);

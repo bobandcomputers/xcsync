@@ -3,8 +3,9 @@ import { join } from "node:path";
 import { rmSync } from "node:fs";
 import { version } from "../package.json";
 import { discover, endpoint, Problem } from "./discovery";
-import { apply, client, paths } from "./opencode";
+import { apply, client, paths, providerKey, testProvider } from "./opencode";
 import { uninstall } from "./opencode/uninstall";
+import { checkModel } from "./model-check";
 import {
   profiles,
   cached,
@@ -40,7 +41,8 @@ function choose(message: string, choices: Record<string, string>) {
     }),
   );
 }
-const confirm = (message: string) => ask(ui.confirm({ message }));
+const confirm = (message: string, initialValue = true) =>
+  ask(ui.confirm({ message, initialValue }));
 const keyPrompt = () =>
   ask(
     ui.password({
@@ -71,7 +73,10 @@ async function selectModels(ids: string[], selected: string[] | null = null) {
     })) === "all"
   )
     return null;
-  const options = [...new Set([...ids, ...(selected ?? [])])].map((value) => ({
+  return pickModels(ids, selected ?? []);
+}
+function pickModels(ids: string[], selected: string[] = []) {
+  const options = [...new Set([...ids, ...selected])].map((value) => ({
     value,
     label: value,
     hint: ids.includes(value) ? undefined : "currently unavailable",
@@ -81,7 +86,7 @@ async function selectModels(ids: string[], selected: string[] | null = null) {
       message: "Search models and select with Tab",
       options,
       required: true,
-      initialValues: selected ?? [],
+      initialValues: selected,
     }),
   );
 }
@@ -190,18 +195,7 @@ async function sync(root: string, all: Profile[]) {
   for (const p of all) {
     const old = cached(root, p)?.ids ?? [];
     try {
-      const account = accounts.find(
-        (a) =>
-          a.id === p.credential &&
-          a.integrationID === idFor(p.name) &&
-          a.active,
-      );
-      if (
-        account?.value.type !== "key" ||
-        account.value.metadata?.base !== p.base
-      )
-        throw new Problem("Check the saved account or replace the key.");
-      const ids = await discover(p.base, account.value.key);
+      const ids = await discover(p.base, providerKey(p, accounts));
       saveCatalog(root, p, ids);
       console.log(`${p.name}  ${visible(p, ids).length} enabled`);
       for (const id of ids) if (!old.includes(id)) console.log(`  + ${id}`);
@@ -223,6 +217,7 @@ async function manage(root: string, all: Profile[]) {
   );
   const action = await choose(p.base, {
     models: "Choose models",
+    test: "Test model replies",
     auto: "Change refresh interval",
     key: "Replace API key",
     remove: "Remove provider",
@@ -230,6 +225,7 @@ async function manage(root: string, all: Profile[]) {
   });
   if (action === "back") return;
   if (action === "key") return connect(root, all, p);
+  if (action === "test") return testModels(root, p);
   if (action === "remove") {
     if (
       !(await confirm(
@@ -254,6 +250,54 @@ async function manage(root: string, all: Profile[]) {
     apply(all);
   }
   ui.log.success("OpenCode settings updated.");
+}
+async function testModels(root: string, p: Profile) {
+  const ids = cached(root, p)?.ids;
+  if (!ids?.length) throw new Problem("Run xcsync sync first.");
+  const enabled = visible(p, ids);
+  const scope = await choose(`Which models do you want to test on ${p.name}?`, {
+    ...(enabled.length && enabled.length < ids.length
+      ? { enabled: `Enabled models (${enabled.length})` }
+      : {}),
+    all: `All listed models (${ids.length})`,
+    some: "Choose models by name",
+  });
+  const models =
+    scope === "some"
+      ? await pickModels(ids)
+      : scope === "enabled"
+        ? enabled
+        : ids;
+  if (
+    !(await confirm(
+      `Ask each model to say hello through OpenCode (${models.length} ${models.length === 1 ? "request" : "requests"})? Provider charges may apply.`,
+      false,
+    ))
+  )
+    return;
+
+  const c = await client();
+  const providerID = await testProvider(c.provider, p, root);
+  let replied = 0;
+  for (const [index, id] of models.entries()) {
+    const controller = new AbortController();
+    const progress = ui.spinner({ onCancel: () => controller.abort() });
+    progress.start(`Testing ${id} (${index + 1}/${models.length})`);
+    const result = await checkModel(c, providerID, id, controller.signal);
+    if (progress.isCancelled) {
+      process.exitCode = 130;
+      return;
+    }
+    if (result.status === "replied") {
+      replied++;
+      progress.stop(`${id} replied (${result.elapsed} ms)  ${result.message}`);
+    } else {
+      progress.error(`${id} failed (${result.elapsed} ms)  ${result.error}`);
+    }
+  }
+  const failed = models.length - replied;
+  ui.outro(`${p.name}  ${replied} replied, ${failed} failed.`);
+  if (failed) process.exitCode = 1;
 }
 async function removeXcsync(root: string, entry: string, skipConfirm: boolean) {
   if (
@@ -294,7 +338,7 @@ async function main() {
   ) {
     if (!["--help", "-h"].includes(command)) process.exitCode = 2;
     return console.log(
-      `xcsync ${version}\n\nRun xcsync for the wizard.\n  configure   Add a provider\n  providers   Change models, refresh interval or API key\n  sync        Fetch current model lists\n  status      Show last refresh and errors\n  restore     Restore previous model and refresh preferences\n  uninstall   Remove xcsync, its keys, plugin and local data\n              Add --yes to skip the confirmation prompt`,
+      `xcsync ${version}\n\nRun xcsync for the wizard.\n  configure   Add a provider\n  providers   Test model replies or change models, refresh interval or API key\n  sync        Fetch current model lists\n  status      Show last refresh and errors\n  restore     Restore previous model and refresh preferences\n  uninstall   Remove xcsync, its keys, plugin and local data\n              Add --yes to skip the confirmation prompt`,
     );
   }
   const skipUninstallConfirm = process.argv[3] === "--yes";

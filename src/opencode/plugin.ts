@@ -1,6 +1,6 @@
 import { Provider, Plugin } from "@opencode/plugin";
 import { Problem } from "../discovery";
-import { cached, profiles, visible, idFor } from "../state";
+import { cached, profiles, idFor } from "../state";
 import { modelInfo } from "./model";
 import { refresh } from "./refresh";
 
@@ -14,7 +14,7 @@ export default Plugin.define({
     const load = () =>
       profiles(root).map((p) => ({
         p,
-        ids: visible(p, cached(root, p)?.ids ?? []),
+        ids: cached(root, p)?.ids ?? [],
       }));
     let list = load();
     await ctx.provider.transform((editor) => {
@@ -24,6 +24,7 @@ export default Plugin.define({
       for (const { p, ids } of list) {
         const id = Provider.ID.make(idFor(p.name));
         if (editor.get(id)) continue;
+        const picks = p.picks && new Set(p.picks);
         editor.add({
           info: {
             ...Provider.Info.empty(id),
@@ -33,7 +34,11 @@ export default Plugin.define({
               (p.protocol === "responses" ? "/responses" : ""),
             settings: { baseURL: p.base },
           },
-          models: ids.map((raw) => modelInfo(id, raw, catalog)),
+          // OpenCode can generate by ID for disabled models without listing them in /models.
+          models: ids.map((raw) => ({
+            ...modelInfo(id, raw, catalog),
+            enabled: !picks || picks.has(raw),
+          })),
         });
       }
     });
