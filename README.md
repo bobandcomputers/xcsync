@@ -4,7 +4,7 @@
 
 فارسی | <span dir="ltr">[English](README.en.md)</span>
 
-<span dir="ltr">xcsync</span> فهرست مدل‌های <span dir="ltr">OpenCode</span> را با مدل‌های ارائه‌دهنده هماهنگ می‌کند. اگر مدلی موقتاً ناپدید شود، انتخاب شما را حفظ می‌کند.
+<span dir="ltr">xcsync</span> فهرست مدل‌ها و قابلیت‌های آن‌ها را در <span dir="ltr">OpenCode</span> به‌روز نگه می‌دارد. اگر مدلی موقتاً از فهرست حذف شود و دوباره برگردد، انتخاب و تنظیمات اختصاصی شما برای آن مدل حفظ می‌شود.
 
 به نسخهٔ خط فرمان <span dir="ltr">[OpenCode](https://opencode.ai/docs/)</span> (نسخهٔ <span dir="ltr">2.4.3</span> یا جدیدتر از شاخهٔ ۲) و نشانی و کلید <span dir="ltr">API</span> یک سرویس سازگار با <span dir="ltr">OpenAI</span> نیاز دارید.
 
@@ -51,12 +51,21 @@ xcsync configure
 
 اگر مدل‌ها را نمی‌بینید، چند ثانیه صبر کنید و در <span dir="ltr">OpenCode</span> دستور <span dir="ltr"><code>/reload</code></span> را اجرا کنید.
 
+## بررسی و تغییر قابلیت‌های یک مدل
+
+دستور <span dir="ltr"><code>xcsync providers</code></span> را اجرا کنید، حساب را انتخاب کنید و در یکی از دو گزینهٔ زیر نام مدل را جست‌وجو کنید.
+
+- گزینهٔ <span dir="ltr"><strong>Inspect model details</strong></span> نوع مدل، پشتیبانی از فراخوانی ابزار، قالب‌های ورودی و خروجی، دما، سطوح استدلال، خروجی ساختاریافته، محدودیت‌های توکن، خانوادهٔ مدل، تاریخ انتشار و قیمت‌ها را نشان می‌دهد. کنار هر مقدار، منبع آن را می‌بینید. عبارت <span dir="ltr"><code>unknown</code></span> یعنی برای آن مورد اطلاعاتی در دسترس نیست.
+- با گزینهٔ <span dir="ltr"><strong>Override model capabilities</strong></span> می‌توانید یک تنظیم را فقط برای همان مدل و حساب تغییر دهید. مثلاً اگر مدل درخواست‌های دارای ابزار را رد می‌کند، <span dir="ltr"><strong>Tool calling</strong></span> و سپس <span dir="ltr"><strong>No</strong></span> را انتخاب کنید. برای بازگشت به تشخیص خودکار، دوباره همان تنظیم را باز کنید و <span dir="ltr"><strong>Automatic detection</strong></span> را بزنید. بقیهٔ تنظیمات حفظ می‌شوند.
+
+تغییرات پس از چند ثانیه در <span dir="ltr">OpenCode</span> اعمال می‌شوند. همگام‌سازی، تغییر فهرست انتخابی و تعویض کلید، تنظیمات اختصاصی مدل‌ها را حفظ می‌کنند. برای ارتقا به نسخهٔ <span dir="ltr">0.2.0</span>، نصب‌کننده را دوباره اجرا کنید و سپس <span dir="ltr"><code>xcsync sync</code></span> را بزنید تا افزونه به‌روز شود. حساب‌های قبلی و حافظهٔ نهانی که فقط شناسهٔ مدل‌ها را دارد همچنان قابل استفاده‌اند.
+
 <details>
 <summary>آزمایش پاسخ مدل‌ها</summary>
 
-دستور <span dir="ltr"><code>xcsync providers</code></span> را اجرا کنید، ارائه‌دهنده را انتخاب کنید و گزینهٔ <span dir="ltr"><strong>Test model replies</strong></span> را بزنید. می‌توانید مدل‌های فعال، همهٔ مدل‌های فهرست یا چند مدل به انتخاب خودتان را آزمایش کنید. این آزمایش انتخاب مدل‌های شما را تغییر نمی‌دهد و در <span dir="ltr">OpenCode</span> گفت‌وگوی جدیدی ایجاد نمی‌کند.
+دستور <span dir="ltr"><code>xcsync providers</code></span> را اجرا کنید، ارائه‌دهنده را انتخاب کنید و گزینهٔ <span dir="ltr"><strong>Test model replies</strong></span> را بزنید. این آزمایش فقط برای مدل‌های گفت‌وگویی با ورودی و خروجی متنی است. می‌توانید مدل‌های فعال، همهٔ مدل‌های واجد شرایط یا چند مدل به انتخاب خودتان را آزمایش کنید. این آزمایش انتخاب مدل‌های شما را تغییر نمی‌دهد و در <span dir="ltr">OpenCode</span> گفت‌وگوی جدیدی ایجاد نمی‌کند.
 
-پس از تأیید شما، <span dir="ltr">OpenCode</span> با حساب شما نزد همان ارائه‌دهنده از هر مدل می‌خواهد سلام کند. متن پاسخ و مدت‌زمان پاسخ‌گویی هر مدل را می‌بینید. اگر مدلی متن تولید نکند یا بیش از ۶۰ ثانیه طول بکشد، پیام خطا می‌بینید. ممکن است ارائه‌دهنده برای هر درخواست هزینه بگیرد. برای توقف، <span dir="ltr"><code>Ctrl+C</code></span> را بزنید.
+پس از تأیید شما، <span dir="ltr">OpenCode</span> با حساب شما نزد همان ارائه‌دهنده از هر مدل می‌خواهد سلام کند. متن پاسخ و مدت‌زمان پاسخ‌گویی هر مدل را می‌بینید. اگر مدلی متن تولید نکند یا بیش از ۶۰ ثانیه طول بکشد، پیام خطا می‌بینید. ممکن است ارائه‌دهنده برای هر درخواست هزینه بگیرد. برای توقف، <span dir="ltr"><code>Ctrl+C</code></span> را بزنید. پاسخ موفق فقط توانایی تولید متن را تأیید می‌کند.
 
 </details>
 
@@ -67,10 +76,10 @@ xcsync configure
 | --- | --- |
 | <span dir="ltr"><code>xcsync</code></span> | باز کردن راهنمای تعاملی |
 | <span dir="ltr"><code>xcsync configure</code></span> | افزودن ارائه‌دهنده |
-| <span dir="ltr"><code>xcsync sync</code></span> | به‌روزرسانی همهٔ حساب‌ها و نمایش شناسه‌های اضافه‌شده یا ناپدیدشده |
+| <span dir="ltr"><code>xcsync sync</code></span> | نمایش مدل‌های اضافه‌شده (`+`)، حذف‌شده (`-`) و مدل‌هایی که فقط مشخصاتشان تغییر کرده (`~`) |
 | <span dir="ltr"><code>xcsync status</code></span> | نمایش تعداد مدل‌های فعال، آخرین بررسی موفق و خطاها |
-| <span dir="ltr"><code>xcsync providers</code></span> | آزمایش پاسخ مدل‌ها، تغییر مدل‌ها، فاصلهٔ همگام‌سازی یا کلید، یا حذف حساب |
-| <span dir="ltr"><code>xcsync restore</code></span> | برگرداندن انتخاب مدل و فاصلهٔ همگام‌سازی قبلی حساب‌های موجود |
+| <span dir="ltr"><code>xcsync providers</code></span> | بررسی و تغییر قابلیت‌ها، آزمایش پاسخ مدل‌ها و مدیریت حساب‌ها |
+| <span dir="ltr"><code>xcsync restore</code></span> | بازگرداندن انتخاب مدل‌ها، تنظیمات اختصاصی و فاصلهٔ همگام‌سازی قبلی |
 | <span dir="ltr"><code>xcsync uninstall</code></span> | حذف حساب‌ها، افزونه، داده‌ها و فایل‌های نصب‌شدهٔ <span dir="ltr">xcsync</span> |
 
 برای به‌روزرسانی، دستور نصب را دوباره اجرا کنید و بعد <span dir="ltr"><code>xcsync sync</code></span> را بزنید. هنگام حذف، برنامه از شما تأیید می‌گیرد. <span dir="ltr">OpenCode</span> و حساب‌های دیگر باقی می‌مانند.
@@ -86,13 +95,21 @@ xcsync configure
 
 برای دریافت فهرست مدل‌ها، <span dir="ltr">xcsync</span> با احراز هویت <span dir="ltr">Bearer</span> یک درخواست <span dir="ltr"><code>GET</code></span> به نشانی پایه به‌اضافهٔ <span dir="ltr"><code>/models</code></span> می‌فرستد. پاسخ باید فهرست کامل مدل‌ها باشد، مانند <span dir="ltr"><code>{"data":[{"id":"org/model"}]}</code></span>. همگام‌سازی دستی و خودکار فقط فهرست مدل‌ها را می‌گیرند. گزینهٔ <span dir="ltr"><strong>Test model replies</strong></span> از طریق <span dir="ltr"><code>experimental.generate.text</code></span> در <span dir="ltr">OpenCode</span> و با قالب درخواستی که برای ارائه‌دهنده انتخاب کرده‌اید، پاسخ مدل‌ها را آزمایش می‌کند.
 
-اگر شناسهٔ مدل دقیقاً با مدلی که <span dir="ltr">OpenCode</span> می‌شناسد مطابقت داشته باشد، افزونه گونه‌های مدل و قابلیت فراخوانی ابزار را از آن می‌گیرد. مدل‌های بدون تطبیق از پیش‌فرض‌های <span dir="ltr">OpenCode</span> استفاده می‌کنند که پشتیبانی ابزار را مفروض می‌گیرد. آزمایش پاسخ فقط تولید متن را بررسی می‌کند.
+### تشخیص قابلیت‌های مدل
+
+افزونه هر مقدار را جداگانه تعیین می‌کند. تنظیم اختصاصی شما بالاترین اولویت را دارد. پس از آن، به‌ترتیب اطلاعات صریح ارائه‌دهنده در <span dir="ltr"><code>/models</code></span>، تطبیق دقیق شناسه در فهرست <span dir="ltr">OpenCode</span>، تطبیق با نام جایگزین شناخته‌شده و در پایان مقادیر پیش‌فرض <span dir="ltr">OpenCode</span> قرار می‌گیرند. مثلاً ممکن است اندازهٔ پنجرهٔ زمینه را ارائه‌دهنده اعلام کند و پشتیبانی از ابزار را خودتان تعیین کنید. برای مدل گفت‌وگویی ناشناخته، <span dir="ltr">OpenCode</span> به‌طور پیش‌فرض پشتیبانی از ابزار را فرض می‌کند. این فرض و اطلاعات فهرست، عملکرد واقعی سرویس شما را تضمین نمی‌کنند. اجرای ابزارها بر عهدهٔ <span dir="ltr">OpenCode</span> است.
+
+افزونه برخی پیشوندهای شناخته‌شده، پسوند نسخه‌های رایگان و تفاوت در نگارش نسخهٔ <span dir="ltr">Claude</span> را تشخیص می‌دهد. مثلاً برای <span dir="ltr"><code>openai/gpt-6.3-astra-free</code></span> می‌تواند از مشخصات <span dir="ltr"><code>gpt-6.3-astra</code></span> و برای <span dir="ltr"><code>anthropic/claude-opus-5.5</code></span> از مشخصات <span dir="ltr"><code>claude-opus-5-5</code></span> استفاده کند. در هر درخواست، شناسهٔ کامل مدل نزد ارائه‌دهنده ارسال می‌شود. افزونه از حساب‌های <span dir="ltr"><code>xcsync-*</code></span> به‌عنوان الگو استفاده نمی‌کند و سرآیندها یا بدنهٔ درخواست ارائه‌دهندگان دیگر را کپی نمی‌کند.
+
+برچسب <span dir="ltr"><code>inferred</code></span> یعنی افزونه مقدار را از روی نام، خروجی یا نوع مدل تشخیص داده است. مدل‌های تولید تصویر و ویدئو، تعبیه‌سازی، تولید صدا و تبدیل گفتار به متن، پشتیبانی از ابزار را از مدل‌های گفت‌وگویی به ارث نمی‌برند. مدلی که تصویر می‌پذیرد همچنان می‌تواند مدل گفت‌وگویی باشد. تغییر نوع مدل، سرویس تازه‌ای به حساب شما اضافه نمی‌کند. افزونه از همان رابط <span dir="ltr">Chat Completions</span> یا <span dir="ltr">Responses</span> که انتخاب کرده‌اید استفاده می‌کند.
+
+افزونه پشتیبانی از ابزار، قالب‌های ورودی و خروجی، دما، محدودیت‌ها، خانواده و تاریخ انتشار مدل و سطوح سازگار استدلال را در <span dir="ltr">OpenCode</span> ثبت می‌کند. در جزئیات مدل، وضعیت استدلال و خروجی ساختاریافته را هم در صورت وجود می‌بینید. واحد قیمت، دلار آمریکا به ازای یک میلیون توکن است. افزونه قیمت‌های هر توکن در <span dir="ltr"><code>pricing.prompt</code></span> و <span dir="ltr"><code>pricing.completion</code></span> را به این واحد تبدیل می‌کند و فقط در صورت وجود هر دو قیمت ورودی و خروجی، هزینه را ثبت می‌کند. قیمت از ارائه‌دهندهٔ دیگری کپی نمی‌شود.
 
 اگر نشانی پاسخ ندهد، خطا برگرداند یا فهرستی خالی یا نامعتبر بفرستد، <span dir="ltr">xcsync</span> آخرین فهرست موفق را نگه می‌دارد. برای دیدن جزئیات، <span dir="ltr"><code>xcsync status</code></span> را اجرا کنید. برای خطای <span dir="ltr">HTTP 401</span> یا <span dir="ltr">403</span>، مجوز حساب را بررسی کنید یا کلید را عوض کنید. برای خطای <span dir="ltr">404</span>، بررسی کنید نشانی پایه مسیر درست، مثلاً <span dir="ltr"><code>/v1</code></span> را داشته باشد. به‌جز آزمایش روی دستگاه خودتان، از <span dir="ltr">HTTPS</span> استفاده کنید. تغییرمسیرهای <span dir="ltr">HTTP</span> و فهرست‌های صفحه‌بندی‌شده پشتیبانی نمی‌شوند.
 
 ### ذخیره‌سازی و حذف
 
-<span dir="ltr">OpenCode</span> کلیدها را در پایگاه دادهٔ محلی اطلاعات ورود نگه می‌دارد. فرمان <span dir="ltr"><code>opencode debug paths config</code></span> مسیر پوشه‌ای را نشان می‌دهد که <span dir="ltr"><code>plugins/xcsync/index.js</code></span> و پوشهٔ <span dir="ltr"><code>xcsync/</code></span> در آن قرار دارند. پوشهٔ <span dir="ltr"><code>xcsync/</code></span> تنظیمات، یک نسخهٔ پشتیبان و شناسه‌های ذخیره‌شدهٔ مدل‌ها را نگه می‌دارد. راهنمای تعاملی فایل‌های <span dir="ltr"><code>opencode.json</code></span> و <span dir="ltr"><code>opencode.jsonc</code></span> را تغییر نمی‌دهد. دربارهٔ نگهداری کلیدها در [<span dir="ltr">SECURITY.md</span>](SECURITY.md) بخوانید.
+<span dir="ltr">OpenCode</span> کلیدها را در پایگاه دادهٔ محلی اطلاعات ورود نگه می‌دارد. فرمان <span dir="ltr"><code>opencode debug paths config</code></span> مسیر پوشه‌ای را نشان می‌دهد که <span dir="ltr"><code>plugins/xcsync/index.js</code></span> و پوشهٔ <span dir="ltr"><code>xcsync/</code></span> در آن قرار دارند. پوشهٔ <span dir="ltr"><code>xcsync/</code></span> تنظیمات، یک نسخهٔ پشتیبان و شناسه‌ها و مشخصات ذخیره‌شدهٔ مدل‌ها را نگه می‌دارد. راهنمای تعاملی فایل‌های <span dir="ltr"><code>opencode.json</code></span> و <span dir="ltr"><code>opencode.jsonc</code></span> را تغییر نمی‌دهد. دربارهٔ نگهداری کلیدها در [<span dir="ltr">SECURITY.md</span>](SECURITY.md) بخوانید.
 
 برای به‌روزرسانی، نصب‌کننده را دوباره اجرا کنید و سپس <span dir="ltr"><code>xcsync sync</code></span> را بزنید تا افزونه هم به‌روز شود. برای حذف کامل، <span dir="ltr"><code>xcsync uninstall</code></span> را اجرا و تأیید کنید. این فرمان همهٔ کلیدهای <span dir="ltr">xcsync</span> را از اطلاعات ورود <span dir="ltr">OpenCode</span>، افزونه، تنظیمات، نسخهٔ پشتیبان، حافظهٔ نهان مدل‌ها، راه‌انداز، بسته و فایل‌های بررسی صحت را حذف می‌کند. در ویندوز، مسیر نصب را از <span dir="ltr"><code>Path</code></span> کاربر هم برمی‌دارد. برای اجرای آگاهانه و بدون پرسش تأیید، از <span dir="ltr"><code>xcsync uninstall --yes</code></span> استفاده کنید. خود <span dir="ltr">OpenCode</span> و ارائه‌دهندگان دیگر حذف نمی‌شوند.
 

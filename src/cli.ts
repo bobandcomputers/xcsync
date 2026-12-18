@@ -2,15 +2,40 @@ import * as ui from "@clack/prompts";
 import { join } from "node:path";
 import { rmSync } from "node:fs";
 import { version } from "../package.json";
-import { discover, endpoint, Problem } from "./discovery";
-import { apply, client, paths, providerKey, testProvider } from "./opencode";
+import { discoverModels, endpoint, Problem, type Inventory } from "./discovery";
+import {
+  apply,
+  client,
+  modelDetails,
+  paths,
+  providerKey,
+  testProvider,
+} from "./opencode";
 import { uninstall } from "./opencode/uninstall";
 import { checkModel } from "./model-check";
+import {
+  describeModel,
+  displayValue,
+  fields,
+  labels,
+  parseSetting,
+  prices,
+} from "./model-details";
+import {
+  efforts,
+  inferType,
+  modalities,
+  modelTypes,
+  outputType,
+  supportsTextReply,
+  type Metadata,
+} from "./metadata";
 import {
   profiles,
   cached,
   cacheFile,
   saveCatalog,
+  setOverride,
   visible,
   idFor,
   type Profile,
@@ -65,7 +90,7 @@ const failure = (e: unknown) =>
   e instanceof Problem
     ? e.message
     : "Could not complete xcsync. Check OpenCode service status and directory permissions.";
-async function selectModels(ids: string[], selected: string[] | null = null) {
+async function selectModels({ ids, metadata }: Inventory, profile?: Profile) {
   if (
     (await choose(`${ids.length} models listed`, {
       all: "All available models, including future additions",
@@ -73,13 +98,28 @@ async function selectModels(ids: string[], selected: string[] | null = null) {
     })) === "all"
   )
     return null;
-  return pickModels(ids, selected ?? []);
+  return pickModels(ids, profile?.picks ?? [], (id) => {
+    const user = profile?.overrides?.[id];
+    const provider = metadata[id];
+    return (
+      user?.type ??
+      outputType(user?.output) ??
+      provider?.type ??
+      outputType(provider?.output) ??
+      inferType(id)
+    );
+  });
 }
-function pickModels(ids: string[], selected: string[] = []) {
+function pickModels(
+  ids: string[],
+  selected: string[] = [],
+  hint?: (id: string) => string | undefined,
+) {
+  const listed = new Set(ids);
   const options = [...new Set([...ids, ...selected])].map((value) => ({
     value,
     label: value,
-    hint: ids.includes(value) ? undefined : "currently unavailable",
+    hint: listed.has(value) ? hint?.(value) : "currently unavailable",
   }));
   return ask(
     ui.autocompleteMultiselect({
@@ -94,9 +134,9 @@ async function fetchList(base: string, key: string) {
   const progress = ui.spinner();
   progress.start("Checking /models");
   try {
-    const ids = await discover(base, key);
+    const models = await discoverModels(base, key);
     progress.stop("Model list received");
-    return ids;
+    return models;
   } catch (e) {
     progress.stop("Discovery failed");
     throw e;
@@ -138,14 +178,15 @@ async function connect(root: string, all: Profile[], previous?: Profile) {
     );
   ui.log.info(`Using ${base}/models`);
   const key = (await keyPrompt()).trim();
-  const ids = await fetchList(base, key);
+  const models = await fetchList(base, key);
+  const { ids } = models;
   const protocol =
     previous?.protocol ??
     ((await choose("Request format", {
       chat: "Chat Completions",
       responses: "Responses API",
     })) as Profile["protocol"]);
-  const picks = previous ? previous.picks : await selectModels(ids);
+  const picks = previous ? previous.picks : await selectModels(models);
   const minutes = previous?.minutes ?? (await interval());
   const integrationID = idFor(name);
   if (
@@ -175,9 +216,17 @@ async function connect(root: string, all: Profile[], previous?: Profile) {
     value: { type: "key", key, metadata: { base } },
     activate: true,
   });
-  const profile = { base, name, credential: cred.id, minutes, picks, protocol };
+  const profile = {
+    ...previous,
+    base,
+    name,
+    credential: cred.id,
+    minutes,
+    picks,
+    protocol,
+  };
   try {
-    saveCatalog(root, profile, ids);
+    saveCatalog(root, profile, models);
     apply([...all.filter((p) => p.name !== name), profile]);
   } catch (e) {
     await c.credential.remove({ credentialID: cred.id });
@@ -193,16 +242,25 @@ async function sync(root: string, all: Profile[]) {
   const accounts = await (await client()).credential.list();
   let failed = false;
   for (const p of all) {
-    const old = cached(root, p)?.ids ?? [];
+    const old = cached(root, p);
     try {
-      const ids = await discover(p.base, providerKey(p, accounts));
-      saveCatalog(root, p, ids);
+      const models = await discoverModels(p.base, providerKey(p, accounts));
+      const { ids } = models;
+      saveCatalog(root, p, models);
       console.log(`${p.name}  ${visible(p, ids).length} enabled`);
-      for (const id of ids) if (!old.includes(id)) console.log(`  + ${id}`);
-      for (const id of old) if (!ids.includes(id)) console.log(`  - ${id}`);
+      for (const id of ids) {
+        if (!old?.ids.includes(id)) console.log(`  + ${id}`);
+        else if (
+          JSON.stringify(old.metadata[id]) !==
+          JSON.stringify(models.metadata[id])
+        )
+          console.log(`  ~ ${id} (metadata changed)`);
+      }
+      for (const id of old?.ids ?? [])
+        if (!ids.includes(id)) console.log(`  - ${id}`);
     } catch (e) {
       failed = true;
-      if (old.length) saveCatalog(root, p, old, failure(e));
+      if (old) saveCatalog(root, p, old, failure(e));
       console.error(`${p.name}  ${failure(e)}`);
     }
   }
@@ -217,6 +275,8 @@ async function manage(root: string, all: Profile[]) {
   );
   const action = await choose(p.base, {
     models: "Choose models",
+    inspect: "Inspect model details",
+    override: "Override model capabilities",
     test: "Test model replies",
     auto: "Change refresh interval",
     key: "Replace API key",
@@ -225,6 +285,8 @@ async function manage(root: string, all: Profile[]) {
   });
   if (action === "back") return;
   if (action === "key") return connect(root, all, p);
+  if (action === "inspect" || action === "override")
+    return inspectModel(root, all, p, action === "override");
   if (action === "test") return testModels(root, p);
   if (action === "remove") {
     if (
@@ -243,23 +305,157 @@ async function manage(root: string, all: Profile[]) {
     if (account) await c.credential.remove({ credentialID: account.id });
   } else {
     if (action === "models") {
-      const ids = cached(root, p)?.ids;
-      if (!ids) throw new Problem("Run xcsync sync first.");
-      p.picks = await selectModels(ids, p.picks);
+      const models = cached(root, p);
+      if (!models) throw new Problem("Run xcsync sync first.");
+      p.picks = await selectModels(models, p);
     } else p.minutes = await interval();
     apply(all);
   }
   ui.log.success("OpenCode settings updated.");
 }
+async function loadDetails(root: string, p: Profile) {
+  const progress = ui.spinner();
+  progress.start("Reading model details from OpenCode");
+  try {
+    const details = await modelDetails(await client(), p, root);
+    progress.stop(`${Object.keys(details).length} models on ${p.name}`);
+    return details;
+  } catch (e) {
+    progress.stop("Could not load model details");
+    throw e;
+  }
+}
+
+async function overrideValue(
+  field: keyof Metadata,
+  current: Metadata,
+  saved?: Metadata,
+) {
+  const message = labels[field];
+  const auto = "Automatic detection";
+  if (
+    field === "tools" ||
+    field === "reasoning" ||
+    field === "temperature" ||
+    field === "structuredOutput"
+  ) {
+    const choice = await choose(message, { auto, yes: "Yes", no: "No" });
+    return choice === "auto" ? undefined : choice === "yes";
+  }
+  if (
+    saved?.[field] !== undefined &&
+    (await choose(message, { auto, edit: "Change override" })) === "auto"
+  )
+    return;
+  if (field === "type") {
+    return ask(
+      ui.select({
+        message,
+        options: modelTypes.map((value) => ({ value, label: value })),
+        initialValue: current.type,
+      }),
+    );
+  }
+  if (field === "input" || field === "output" || field === "efforts") {
+    const choices = field === "efforts" ? efforts : modalities;
+    return ask(
+      ui.multiselect({
+        message,
+        required: true,
+        options: choices.map((value) => ({ value, label: value })),
+        initialValues: current[field]?.filter((item) => choices.includes(item)),
+      }),
+    );
+  }
+  const format =
+    field === "released"
+      ? "YYYY-MM-DD"
+      : field === "family"
+        ? "1 to 128 characters"
+        : prices.has(field)
+          ? "USD per million tokens, zero or higher"
+          : "positive whole number";
+  const raw = await ask(
+    ui.text({
+      message: `${message} (${format})`,
+      validate: (value) =>
+        parseSetting(field, value ?? "") === undefined
+          ? `Enter a valid value (${format}).`
+          : undefined,
+    }),
+  );
+  return parseSetting(field, raw);
+}
+
+async function inspectModel(
+  root: string,
+  all: Profile[],
+  p: Profile,
+  edit: boolean,
+) {
+  const models = await loadDetails(root, p);
+  const id = await ask(
+    ui.autocomplete({
+      message: "Search models by name",
+      options: Object.entries(models).map(([value, model]) => ({
+        value,
+        label: value,
+        hint: [
+          model.values.type,
+          p.picks && !p.picks.includes(value) && "disabled",
+          p.overrides?.[value] && "overridden",
+        ]
+          .filter(Boolean)
+          .join(", "),
+      })),
+    }),
+  );
+  const model = models[id]!;
+  if (!edit) {
+    ui.log.info(describeModel(model));
+    ui.outro(
+      "Capabilities are based on metadata and settings. Reply tests check text only.",
+    );
+    return;
+  }
+  const field = await ask(
+    ui.select({
+      message: "Choose a field to override or reset",
+      options: fields.map((value) => ({
+        value,
+        label: labels[value],
+        hint: [displayValue(value, model.values[value]), model.sources[value]]
+          .filter(Boolean)
+          .join(", "),
+      })),
+    }),
+  );
+  const value = await overrideValue(field, model.values, p.overrides?.[id]);
+  if (value === undefined && p.overrides?.[id]?.[field] === undefined) {
+    ui.log.info(`${labels[field]} already uses automatic detection.`);
+    return;
+  }
+  setOverride(p, id, field, value);
+  apply(all);
+  ui.log.success(
+    `Saved ${labels[field]} for ${id}. OpenCode will update in a few seconds.`,
+  );
+}
 async function testModels(root: string, p: Profile) {
-  const ids = cached(root, p)?.ids;
-  if (!ids?.length) throw new Problem("Run xcsync sync first.");
+  const details = await loadDetails(root, p);
+  const ids = Object.keys(details).filter((id) =>
+    supportsTextReply(details[id]!.values),
+  );
+  if (!ids.length) {
+    ui.log.info("No chat models on this provider accept and return text.");
+    return;
+  }
   const enabled = visible(p, ids);
   const scope = await choose(`Which models do you want to test on ${p.name}?`, {
     ...(enabled.length && enabled.length < ids.length
       ? { enabled: `Enabled models (${enabled.length})` }
       : {}),
-    all: `All listed models (${ids.length})`,
+    all: `All text chat models (${ids.length})`,
     some: "Choose models by name",
   });
   const models =
@@ -338,7 +534,7 @@ async function main() {
   ) {
     if (!["--help", "-h"].includes(command)) process.exitCode = 2;
     return console.log(
-      `xcsync ${version}\n\nRun xcsync for the wizard.\n  configure   Add a provider\n  providers   Test model replies or change models, refresh interval or API key\n  sync        Fetch current model lists\n  status      Show last refresh and errors\n  restore     Restore previous model and refresh preferences\n  uninstall   Remove xcsync, its keys, plugin and local data\n              Add --yes to skip the confirmation prompt`,
+      `xcsync ${version}\n\nRun xcsync for the wizard.\n  configure   Add a provider\n  providers   Inspect or override capabilities, test replies and manage accounts\n  sync        Fetch model lists and metadata\n  status      Show last refresh and errors\n  restore     Restore previous selections, overrides and refresh intervals\n  uninstall   Remove xcsync, its keys, plugin and local data\n              Add --yes to skip the confirmation prompt`,
     );
   }
   const skipUninstallConfirm = process.argv[3] === "--yes";
@@ -401,11 +597,20 @@ async function main() {
   const old = profiles(root, "backup.json");
   const changes = all.map((p) => {
     const before = old.find((o) => o.name === p.name);
-    return before ? { ...p, minutes: before.minutes, picks: before.picks } : p;
+    return before
+      ? {
+          ...p,
+          minutes: before.minutes,
+          picks: before.picks,
+          overrides: before.overrides,
+        }
+      : p;
   });
   if (!old.length) throw new Problem("No saved preferences yet.");
   if (
-    await confirm("Restore previous model selections and refresh intervals?")
+    await confirm(
+      "Restore previous model selections, overrides and refresh intervals?",
+    )
   ) {
     apply(changes);
     ui.log.success("Preferences restored.");

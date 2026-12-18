@@ -4,6 +4,8 @@ Enter API keys only in the local wizard. The wizard sends the key to the display
 
 Manual sync uses the local OpenCode client's credential list API, which returns credentials for all saved accounts to the process. xcsync checks that the account is active and matches the saved account ID, integration and base URL before using a key. Automatic refresh resolves the active account through the OpenCode plugin API. The profile files and backups contain account identifiers and endpoint URLs. Avoid URLs containing secrets.
 
+The local catalog stores model IDs and recognized metadata fields. Profiles and their backup store per-model overrides. Inspection reads resolved values and their sources from the local OpenCode plugin, including models outside your current selection. The plugin omits provider credentials, request bodies and headers from inspection results.
+
 For model reply tests, xcsync checks the provider and base URL, then sends the model ID and a short greeting prompt to the local OpenCode service. OpenCode handles authentication and text generation. The test does not read the API key or create a chat session.
 
 Report security issues privately through GitHub's security reporting feature when available, or contact the maintainer privately. Omit API keys, authorization headers, credential exports and private endpoints from public issues. Revoke any key you accidentally publish.

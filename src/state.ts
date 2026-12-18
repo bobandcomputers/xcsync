@@ -7,7 +7,14 @@ import {
   rmSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { Problem, endpoint, inventory } from "./discovery";
+import {
+  Problem,
+  endpoint,
+  inventory,
+  validID,
+  type Inventory,
+} from "./discovery";
+import { metadata, record, type Metadata } from "./metadata";
 
 export type Profile = {
   name: string;
@@ -16,9 +23,25 @@ export type Profile = {
   minutes: number;
   picks: string[] | null;
   protocol: "chat" | "responses";
+  overrides?: Record<string, Metadata>;
 };
-export type Catalog = {
-  ids: string[];
+
+export function setOverride<K extends keyof Metadata>(
+  p: Profile,
+  id: string,
+  field: K,
+  value: Metadata[K],
+) {
+  if (!validID(id)) throw new Problem("Invalid model ID.");
+  const overrides = (p.overrides ??= Object.create(null));
+  const fields = metadata({ ...overrides[id], [field]: value });
+  if (value !== undefined && fields[field] === undefined)
+    throw new Problem("Invalid model setting.");
+  if (Object.keys(fields).length) overrides[id] = fields;
+  else delete overrides[id];
+  if (!Object.keys(overrides).length) delete p.overrides;
+}
+export type Catalog = Inventory & {
   checked: number;
   error?: string;
   attempt: number;
@@ -53,6 +76,17 @@ export function profiles(root: string, file = "profiles.json"): Profile[] {
       )
         throw Error();
       if (p.picks !== null) inventory(p.picks);
+      if (p.overrides !== undefined) {
+        const saved = record(p.overrides);
+        const overrides: Record<string, Metadata> = Object.create(null);
+        for (const [id, value] of Object.entries(saved)) {
+          if (!validID(id)) continue;
+          const fields = metadata(value);
+          if (Object.keys(fields).length) overrides[id] = fields;
+        }
+        if (Object.keys(overrides).length) p.overrides = overrides;
+        else delete p.overrides;
+      }
     }
     return all;
   } catch {
@@ -65,7 +99,19 @@ export function cacheFile(root: string, p: Profile) {
 export function cached(root: string, p: Profile): Catalog | undefined {
   try {
     const c = JSON.parse(readFileSync(cacheFile(root, p), "utf8"));
-    return { ...c, ids: inventory(c.ids) };
+    const ids = inventory(c.ids);
+    const saved = record(c.metadata);
+    const fields: Record<string, Metadata> = Object.create(null);
+    for (const id of ids) {
+      if (Object.hasOwn(saved, id)) fields[id] = metadata(saved[id]);
+    }
+    return {
+      ids,
+      metadata: fields,
+      checked: c.checked,
+      attempt: c.attempt,
+      error: c.error,
+    };
   } catch {
     return undefined;
   }
@@ -73,7 +119,7 @@ export function cached(root: string, p: Profile): Catalog | undefined {
 export function saveCatalog(
   root: string,
   p: Profile,
-  ids: string[],
+  { ids, metadata }: Inventory,
   error?: string,
 ) {
   const now = Date.now();
@@ -81,6 +127,7 @@ export function saveCatalog(
     cacheFile(root, p),
     JSON.stringify({
       ids,
+      metadata,
       attempt: now,
       checked: error ? (cached(root, p)?.checked ?? 0) : now,
       error,

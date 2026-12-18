@@ -1,4 +1,4 @@
-import { discover, Problem } from "../discovery";
+import { discoverModels, Problem } from "../discovery";
 import { cached, saveCatalog, type Profile } from "../state";
 
 export async function refresh(
@@ -12,14 +12,14 @@ export async function refresh(
     return;
   const current = () => !stopped() && cached(root, p)?.attempt === old?.attempt;
   try {
-    const ids = await discover(p.base, await getKey());
-    if (current()) saveCatalog(root, p, ids);
+    const models = await discoverModels(p.base, await getKey());
+    if (current()) saveCatalog(root, p, models);
   } catch (e) {
     if (old && current())
       saveCatalog(
         root,
         p,
-        old.ids,
+        old,
         e instanceof Problem ? e.message : "Refresh failed.",
       );
   }

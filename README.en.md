@@ -2,7 +2,7 @@
 
 [English](README.en.md) | [فارسی](README.md)
 
-xcsync keeps your model list up to date in OpenCode. If your provider removes a model and later brings it back, xcsync remembers your choice.
+xcsync keeps your model list and capabilities up to date in OpenCode. If a model disappears and later returns, xcsync remembers your selection and any settings you changed for that model.
 
 You’ll need the [OpenCode CLI](https://opencode.ai/docs/) (v2.4.3 or later in v2) and an API URL and key from an OpenAI-compatible provider.
 
@@ -37,12 +37,21 @@ xcsync configure
 
 If your models are missing, wait a few seconds and type `/reload` in OpenCode.
 
+## Inspect or change a model
+
+Run `xcsync providers`, choose an account and search for a model by name under either action.
+
+- **Inspect model details** shows the model type, tool calling, input and output formats, temperature, reasoning efforts, structured output, token limits, family, release date and prices. Each value includes its source. `unknown` means xcsync has no value for that field.
+- **Override model capabilities** lets you change one field for that model on that account. For example, if a model rejects tools, choose **Tool calling** and **No**. To undo the change, select that field again and choose **Automatic detection**. Other settings stay in place.
+
+OpenCode picks up edits within a few seconds. Syncing, changing your model selection or replacing the API key preserves overrides. To upgrade to v0.2.0, rerun the installer and run `xcsync sync` to update the plugin. Existing profiles and ID-only caches still work.
+
 <details>
 <summary>Test model replies</summary>
 
-Run `xcsync providers`, select a provider and choose **Test model replies**. Test enabled models, all listed models or just the ones you pick by name. This leaves your saved selection alone and creates no OpenCode chats.
+Run `xcsync providers`, select a provider and choose **Test model replies**. The test includes only chat models that accept and return text. You can test enabled models, all eligible models or a selection by name. This leaves your saved selection alone and creates no OpenCode chats.
 
-Once you confirm, OpenCode uses your account with that provider to ask each model to say hello. You’ll see the reply and response time, or an error if the model returns no text or takes longer than 60 seconds. Your provider may charge for each request. Press `Ctrl+C` to stop.
+Once you confirm, OpenCode uses your account with that provider to ask each model to say hello. You’ll see the reply and response time, or an error if the model returns no text or takes longer than 60 seconds. Your provider may charge for each request. Press `Ctrl+C` to stop. A successful reply confirms text generation only.
 
 </details>
 
@@ -53,10 +62,10 @@ Once you confirm, OpenCode uses your account with that provider to ask each mode
 | ------------------ | ------------------------------------------------------------------------------ |
 | `xcsync`           | Opens the wizard                                                               |
 | `xcsync configure` | Connects another provider                                                      |
-| `xcsync sync`      | Refreshes all accounts and prints added and missing IDs                        |
+| `xcsync sync`      | Reports added (`+`), missing (`-`) and metadata-only (`~`) changes            |
 | `xcsync status`    | Shows enabled counts, last successful checks and errors                        |
-| `xcsync providers` | Tests replies, changes models, intervals or keys, or removes an account        |
-| `xcsync restore`   | Restores the previous selection and interval preferences for existing accounts |
+| `xcsync providers` | Inspects or overrides capabilities, tests replies and manages accounts         |
+| `xcsync restore`   | Restores the previous selections, overrides and refresh intervals              |
 | `xcsync uninstall` | Removes xcsync accounts, plugin, data and installed files                       |
 
 To update, run the install command again, then run `xcsync sync`. Uninstall asks for confirmation and leaves OpenCode and other providers installed.
@@ -72,13 +81,21 @@ While the OpenCode plugin is loaded, it refreshes every 5, 15, 30 or 60 minutes.
 
 Discovery sends a bearer-authenticated `GET` to the base URL plus `/models`. It expects a complete list such as `{"data":[{"id":"org/model"}]}`. Sync and automatic refresh only fetch the list. **Test model replies** uses OpenCode’s stateless `experimental.generate.text` API with the provider’s configured request format.
 
-For an exact model-ID match, the plugin reuses variants and tool-call capability already known to OpenCode. Unmatched models use OpenCode's defaults, including the default assumption that tools are supported. The reply test checks text generation only.
+### How xcsync resolves capabilities
+
+The plugin resolves each field separately. Your override takes priority, followed by explicit `/models` metadata, an exact OpenCode catalog match, a recognized alias and OpenCode defaults. For example, the context window can come from the provider while the tool setting comes from your override. OpenCode assumes tools are available for an unknown chat model. A default or catalog value is an assumption about your endpoint. OpenCode handles tool execution.
+
+For aliases, xcsync recognizes specific vendor prefixes, free variants and Claude version spellings. For example, `openai/gpt-6.3-astra-free` can use `gpt-6.3-astra` as a template, and `anthropic/claude-opus-5.5` can match `claude-opus-5-5`. Requests always use the full ID from your provider. The plugin skips `xcsync-*` templates and leaves out other providers’ request headers and bodies.
+
+The `inferred` label marks a classification or setting derived from the model name, output format or type. Image, video, embedding, audio and transcription models do not inherit chat tool support. A chat model that accepts images can still be a text model. Choosing a model type does not add an API to your provider. The plugin uses the Chat Completions or Responses adapter you selected.
+
+OpenCode receives tool support, modalities, temperature, limits, family, release time and compatible reasoning variants. Inspection also shows reasoning and structured output when reported. Prices use USD per million tokens. The plugin converts per-token `pricing.prompt` and `pricing.completion` and registers costs only when it has both input and output prices. It does not borrow prices from another provider.
 
 If the endpoint times out, returns an error, or sends an empty or invalid list, xcsync keeps the last successful list. Check `xcsync status` for details. For HTTP 401 or 403, check account permissions or replace the key. For HTTP 404, check whether the URL needs `/v1`. Use HTTPS except for local development on loopback. Redirects and paginated inventories are unsupported.
 
 ### Storage and removal
 
-OpenCode saves keys in its local credential database. `opencode debug paths config` shows the directory containing `plugins/xcsync/index.js` and `xcsync/` with preferences, a one-step backup and cached model IDs. The wizard leaves `opencode.json` and `opencode.jsonc` untouched. See [SECURITY.md](SECURITY.md) for credential handling.
+OpenCode saves keys in its local credential database. `opencode debug paths config` shows the directory containing `plugins/xcsync/index.js` and `xcsync/` with preferences, a one-step backup and cached model IDs and metadata. The wizard leaves `opencode.json` and `opencode.jsonc` untouched. See [SECURITY.md](SECURITY.md) for credential handling.
 
 `xcsync uninstall` removes xcsync’s saved keys, plugin, settings, backup, cache, installed files and Windows user Path entry. `xcsync uninstall --yes` skips confirmation.
 

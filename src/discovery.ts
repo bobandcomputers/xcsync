@@ -1,3 +1,5 @@
+import { metadata, type Metadata } from "./metadata";
+
 export class Problem extends Error {}
 
 export function endpoint(input: string) {
@@ -20,7 +22,20 @@ export function endpoint(input: string) {
   return url.href.replace(/\/+$/, "").replace(/\/models$/, "");
 }
 
-export function inventory(body: unknown): string[] {
+export type Inventory = { ids: string[]; metadata: Record<string, Metadata> };
+
+export function validID(id: unknown): id is string {
+  return (
+    typeof id === "string" &&
+    id.length > 0 &&
+    id.length <= 512 &&
+    !/[\p{C}\p{Zl}\p{Zp}#{}]/u.test(id) &&
+    id === id.trim() &&
+    !["__proto__", "prototype", "constructor"].includes(id)
+  );
+}
+
+export function modelInventory(body: unknown): Inventory {
   const items = Array.isArray(body) ? body : (body as { data?: unknown })?.data;
   if (
     !Array.isArray(items) ||
@@ -31,35 +46,30 @@ export function inventory(body: unknown): string[] {
       "Expected a complete OpenAI model list. Check the base URL and pagination.",
     );
   const ids = new Set<string>();
+  const fields = new Map<string, Metadata>();
   for (const item of items) {
     const id = typeof item === "string" ? item : item?.id;
-    if (
-      typeof id !== "string" ||
-      !id ||
-      id.length > 512 ||
-      /[\p{C}#{}]/u.test(id) ||
-      id !== id.trim() ||
-      ["__proto__", "prototype", "constructor"].includes(id)
-    )
-      throw new Problem("Invalid model ID in the response.");
-    if (
-      ![
-        "embedding",
-        "image",
-        "video",
-        "audio",
-        "transcription",
-        "speech",
-      ].includes(item.type)
-    )
-      ids.add(id);
+    if (!validID(id)) throw new Problem("Invalid model ID in the response.");
+    ids.add(id);
+    if (typeof item !== "string") {
+      const info = metadata(item);
+      if (Object.keys(info).length)
+        fields.set(id, { ...fields.get(id), ...info });
+    }
   }
   if (!ids.size)
     throw new Problem("No models returned. Keeping the last successful list.");
-  return [...ids].sort();
+  return { ids: [...ids].sort(), metadata: Object.fromEntries(fields) };
 }
 
-export async function discover(base: string, key: string) {
+export function inventory(body: unknown): string[] {
+  const result = modelInventory(body);
+  return result.ids.filter(
+    (id) => (result.metadata[id]?.type ?? "chat") === "chat",
+  );
+}
+
+export async function discoverModels(base: string, key: string) {
   const url = endpoint(base) + "/models";
   if (!key || /[^!-~]/.test(key))
     throw new Problem("Enter a valid API key without spaces.");
@@ -94,5 +104,12 @@ export async function discover(base: string, key: string) {
   } catch {
     throw new Problem("Expected JSON from /models.");
   }
-  return inventory(body);
+  return modelInventory(body);
+}
+
+export async function discover(base: string, key: string) {
+  const result = await discoverModels(base, key);
+  return result.ids.filter(
+    (id) => (result.metadata[id]?.type ?? "chat") === "chat",
+  );
 }

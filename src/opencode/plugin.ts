@@ -1,30 +1,49 @@
-import { Provider, Plugin } from "@opencode/plugin";
+import { Provider, Plugin, Rpc } from "@opencode/plugin";
 import { Problem } from "../discovery";
 import { cached, profiles, idFor } from "../state";
-import { modelInfo } from "./model";
+import { indexCatalog, resolveModel, type ModelDetails } from "./model";
 import { refresh } from "./refresh";
 
 declare const XCSYNC_ROOT: string;
+const inspection = Rpc.define({
+  id: "xcsync",
+  methods: {
+    models: {
+      input: {
+        type: "object",
+        properties: { providerID: { type: "string" } },
+        required: ["providerID"],
+        additionalProperties: false,
+      },
+      output: { type: "object", additionalProperties: { type: "object" } },
+    },
+  },
+  events: {},
+});
+
 export default Plugin.define({
   id: "xcsync",
   async setup(ctx) {
     const root = XCSYNC_ROOT;
-    let last = "";
     let stopped = false;
     const load = () =>
-      profiles(root).map((p) => ({
-        p,
-        ids: cached(root, p)?.ids ?? [],
-      }));
+      profiles(root).map((p) => {
+        const { ids = [], metadata = {} } = cached(root, p) ?? {};
+        return { p, ids, metadata };
+      });
     let list = load();
+    let last = JSON.stringify(list);
+    const details = new Map<string, Record<string, ModelDetails>>();
     await ctx.provider.transform((editor) => {
-      const catalog = editor
-        .list()
-        .flatMap((provider) => [...provider.models.values()]);
-      for (const { p, ids } of list) {
+      const catalog = indexCatalog(
+        editor.list().flatMap((provider) => [...provider.models.values()]),
+      );
+      details.clear();
+      for (const { p, ids, metadata } of list) {
         const id = Provider.ID.make(idFor(p.name));
         if (editor.get(id)) continue;
         const picks = p.picks && new Set(p.picks);
+        const models: Record<string, ModelDetails> = Object.create(null);
         editor.add({
           info: {
             ...Provider.Info.empty(id),
@@ -35,12 +54,26 @@ export default Plugin.define({
             settings: { baseURL: p.base },
           },
           // OpenCode can generate by ID for disabled models without listing them in /models.
-          models: ids.map((raw) => ({
-            ...modelInfo(id, raw, catalog),
-            enabled: !picks || picks.has(raw),
-          })),
+          models: ids.map((raw) => {
+            const model = resolveModel(
+              id,
+              raw,
+              catalog,
+              metadata[raw],
+              p.overrides?.[raw],
+            );
+            models[raw] = model.details;
+            return { ...model.info, enabled: !picks || picks.has(raw) };
+          }),
         });
+        details.set(id, models);
       }
+    });
+    await ctx.rpc.register(inspection, {
+      async models(input) {
+        const { providerID } = input as { providerID: string };
+        return details.get(providerID) ?? {};
+      },
     });
     let busy = false;
     async function update() {

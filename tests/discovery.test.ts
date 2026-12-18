@@ -1,6 +1,63 @@
 import { expect, test } from "bun:test";
-import { discover, endpoint, inventory } from "../src/discovery";
+import {
+  discover,
+  endpoint,
+  inventory,
+  modelInventory,
+} from "../src/discovery";
 import { visible, type Profile } from "../src/state";
+
+test("discovery keeps only supported metadata, including negative answers and zero prices", () => {
+  const result = modelInventory({
+    data: [
+      {
+        id: "lab/chat",
+        capabilities: { tools: false, temperature: true },
+        architecture: {
+          input_modalities: ["text", "image"],
+          output_modalities: ["text"],
+        },
+        context_length: 128000,
+        top_provider: { max_completion_tokens: 4096 },
+        supported_parameters: ["tools", "reasoning", "structured_outputs"],
+        reasoning_efforts: ["low", "high"],
+        pricing: { prompt: "0", completion: "0.000002" },
+        family: "lab",
+        created: 1700000000,
+        headers: { Authorization: "private" },
+        body: { bad: true },
+      },
+      "lab/chat",
+      { id: "art", type: "image" },
+      {
+        id: "bad",
+        family: "evil\n",
+        context_length: -1,
+        tools: "false",
+        pricing: { prompt: "", completion: "-1" },
+      },
+    ],
+  });
+  expect(result.ids).toEqual(["art", "bad", "lab/chat"]);
+  expect(result.metadata).toEqual({
+    art: { type: "image" },
+    "lab/chat": {
+      tools: false,
+      temperature: true,
+      input: ["text", "image"],
+      output: ["text"],
+      context: 128000,
+      maxOutput: 4096,
+      reasoning: true,
+      structuredOutput: true,
+      efforts: ["low", "high"],
+      family: "lab",
+      released: 1700000000000,
+      inputPrice: 0,
+      outputPrice: 2,
+    },
+  });
+});
 
 test("keeps versioned routes and rejects insecure endpoints", () => {
   expect(endpoint("https://example.org/api/v1/models/")).toBe(

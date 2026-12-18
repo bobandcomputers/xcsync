@@ -10,6 +10,7 @@ import {
 import plugin from "../../generated/plugin.js" with { type: "text" };
 import { Problem } from "../discovery";
 import { idFor, profiles, write, type Profile } from "../state";
+import type { ModelDetails } from "./model";
 
 function openCodeCommand() {
   if (process.platform === "win32" && !Bun.which("opencode.exe"))
@@ -88,6 +89,31 @@ export async function testProvider(
   }
   throw new Problem(
     "Provider not registered in OpenCode. Run xcsync sync, then /reload in OpenCode.",
+  );
+}
+export async function modelDetails(
+  c: Awaited<ReturnType<typeof client>>,
+  p: Profile,
+  root: string,
+): Promise<Record<string, ModelDetails>> {
+  const providerID = await testProvider(c.provider, p, root);
+  try {
+    const result = await c.rpc.call(
+      {
+        rpcID: "xcsync",
+        method: "models",
+        location: { directory: dirname(root) },
+        input: { providerID },
+      },
+      { signal: AbortSignal.timeout(5000) },
+    );
+    if (result.output && Object.keys(result.output).length)
+      return result.output;
+  } catch {
+    // Older plugin versions do not expose inspection.
+  }
+  throw new Problem(
+    "Model details unavailable. Run xcsync sync, then /reload in OpenCode.",
   );
 }
 export function apply(next: Profile[], preferencesChanged = true) {
