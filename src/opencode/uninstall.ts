@@ -27,6 +27,8 @@ function installFiles() {
         join(directory, "xcsync.js"),
         launcher + ".sha256",
         join(directory, "xcsync.js.sha256"),
+        join(directory, "xcsync-launcher.ps1"),
+        join(directory, "xcsync-launcher.ps1.sha256"),
       ],
     };
   }

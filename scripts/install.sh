@@ -1,6 +1,56 @@
 #!/bin/sh
 set -eu
-command -v opencode >/dev/null || { echo 'Install OpenCode first.' >&2; exit 1; }
+find_opencode() {
+  if [ -n "${XCSYNC_OPENCODE_CLI:-}" ] && try_opencode "$XCSYNC_OPENCODE_CLI"; then return 0; fi
+  candidate=$(command -v opencode 2>/dev/null || true)
+  if [ -n "$candidate" ] && try_opencode "$candidate"; then return 0; fi
+  home=${HOME:-$(pwd)}
+  config=${XDG_CONFIG_HOME:-$home/.config}
+  case "$(uname -m)" in
+    aarch64|arm64) arch=arm64 ;;
+    *) arch=x64 ;;
+  esac
+  for config_root in "$config" "$home/.config"; do
+    for desktop_root in "$config_root"/ai.opencode.desktop*/cli; do
+      [ -d "$desktop_root" ] || continue
+      for candidate in "$desktop_root"/*-"$arch"/opencode-cli; do
+        try_opencode "$candidate" && return 0
+      done
+    done
+  done
+  for mount in \
+    "${APPDIR:-/nonexistent}" \
+    "${TMPDIR:-/tmp}"/.mount_* \
+    "${XDG_RUNTIME_DIR:-/nonexistent}"/.mount_*; do
+    for candidate in \
+      "$mount/resources/opencode-cli" \
+      "$mount/usr/lib/opencode/resources/opencode-cli" \
+      "$mount/usr/lib/opencode-desktop/resources/opencode-cli" \
+      "$mount/opt/OpenCode/resources/opencode-cli" \
+      "$mount/usr/share/opencode/resources/opencode-cli"; do
+      try_opencode "$candidate" && return 0
+    done
+  done
+  for candidate in \
+    '/opt/OpenCode/resources/opencode-cli' \
+    '/opt/OpenCode Beta/resources/opencode-cli' \
+    '/opt/OpenCode Dev/resources/opencode-cli' \
+    '/usr/lib/opencode/resources/opencode-cli' \
+    '/usr/lib/opencode-desktop/resources/opencode-cli'; do
+    try_opencode "$candidate" && return 0
+  done
+  return 1
+}
+try_opencode() {
+  candidate=$1
+  [ -x "$candidate" ] || return 1
+  version=$("$candidate" --version 2>/dev/null | sed -nE 's/.*v?([0-9]+)\.([0-9]+)\.([0-9]+).*/\1 \2 \3/p' | head -n 1)
+  set -- $version
+  [ "${1:-}" = 2 ] || return 1
+  { [ "${2:-0}" -gt 4 ] || { [ "${2:-0}" -eq 4 ] && [ "${3:-0}" -ge 3 ]; }; } || return 1
+  printf '%s\n' "$candidate"
+}
+find_opencode >/dev/null || { echo 'Install OpenCode Desktop or the OpenCode CLI first.' >&2; exit 1; }
 asset=xcsync.js
 dir="$HOME/.local/bin"
 target="$dir/xcsync"
@@ -24,7 +74,59 @@ curl -fLsS "$base/SHA256SUMS" -o "$tmp/SHA256SUMS"
 mkdir -p "$dir"
 cat > "$tmp/xcsync" <<'EOF'
 #!/bin/sh
-exec env BUN_BE_BUN=1 opencode --no-env-file --no-install --config=/dev/null "$0.js" "$@"
+set -eu
+find_opencode() {
+  if [ -n "${XCSYNC_OPENCODE_CLI:-}" ] && try_opencode "$XCSYNC_OPENCODE_CLI"; then return 0; fi
+  candidate=$(command -v opencode 2>/dev/null || true)
+  if [ -n "$candidate" ] && try_opencode "$candidate"; then return 0; fi
+  home=${HOME:-$(pwd)}
+  config=${XDG_CONFIG_HOME:-$home/.config}
+  case "$(uname -m)" in
+    aarch64|arm64) arch=arm64 ;;
+    *) arch=x64 ;;
+  esac
+  for config_root in "$config" "$home/.config"; do
+    for desktop_root in "$config_root"/ai.opencode.desktop*/cli; do
+      [ -d "$desktop_root" ] || continue
+      for candidate in "$desktop_root"/*-"$arch"/opencode-cli; do
+        try_opencode "$candidate" && return 0
+      done
+    done
+  done
+  for mount in \
+    "${APPDIR:-/nonexistent}" \
+    "${TMPDIR:-/tmp}"/.mount_* \
+    "${XDG_RUNTIME_DIR:-/nonexistent}"/.mount_*; do
+    for candidate in \
+      "$mount/resources/opencode-cli" \
+      "$mount/usr/lib/opencode/resources/opencode-cli" \
+      "$mount/usr/lib/opencode-desktop/resources/opencode-cli" \
+      "$mount/opt/OpenCode/resources/opencode-cli" \
+      "$mount/usr/share/opencode/resources/opencode-cli"; do
+      try_opencode "$candidate" && return 0
+    done
+  done
+  for candidate in \
+    '/opt/OpenCode/resources/opencode-cli' \
+    '/opt/OpenCode Beta/resources/opencode-cli' \
+    '/opt/OpenCode Dev/resources/opencode-cli' \
+    '/usr/lib/opencode/resources/opencode-cli' \
+    '/usr/lib/opencode-desktop/resources/opencode-cli'; do
+    try_opencode "$candidate" && return 0
+  done
+  return 1
+}
+try_opencode() {
+  candidate=$1
+  [ -x "$candidate" ] || return 1
+  version=$("$candidate" --version 2>/dev/null | sed -nE 's/.*v?([0-9]+)\.([0-9]+)\.([0-9]+).*/\1 \2 \3/p' | head -n 1)
+  set -- $version
+  [ "${1:-}" = 2 ] || return 1
+  { [ "${2:-0}" -gt 4 ] || { [ "${2:-0}" -eq 4 ] && [ "${3:-0}" -ge 3 ]; }; } || return 1
+  printf '%s\n' "$candidate"
+}
+opencode=$(find_opencode) || { echo 'OpenCode Desktop or the CLI is no longer available.' >&2; exit 1; }
+exec env BUN_BE_BUN=1 XCSYNC_OPENCODE_CLI="$opencode" "$opencode" "$0.js" "$@"
 EOF
 install -m 644 "$tmp/$asset" "$dir/$asset"
 install -m 755 "$tmp/xcsync" "$target"

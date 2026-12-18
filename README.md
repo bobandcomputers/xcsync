@@ -6,11 +6,11 @@
 
 <span dir="ltr">xcsync</span> فهرست مدل‌ها و قابلیت‌های آن‌ها را در <span dir="ltr">OpenCode</span> به‌روز نگه می‌دارد. اگر مدلی موقتاً از فهرست حذف شود و دوباره برگردد، انتخاب و تنظیمات اختصاصی شما برای آن مدل حفظ می‌شود.
 
-به نسخهٔ خط فرمان <span dir="ltr">[OpenCode](https://opencode.ai/docs/)</span> (نسخهٔ <span dir="ltr">2.4.3</span> یا جدیدتر از شاخهٔ ۲) و نشانی و کلید <span dir="ltr">API</span> یک سرویس سازگار با <span dir="ltr">OpenAI</span> نیاز دارید.
+به <span dir="ltr">[OpenCode](https://opencode.ai/docs/)</span> نسخهٔ <span dir="ltr">2.4.3</span> یا جدیدتر و نشانی و کلید <span dir="ltr">API</span> یک سرویس سازگار با <span dir="ltr">OpenAI</span> نیاز دارید. در لینوکس و ویندوز، <span dir="ltr">xcsync</span> می‌تواند از خط فرمان مستقل یا خط فرمان داخلی برنامهٔ دسکتاپ استفاده کند.
 
 ## نصب
 
-در ویندوز <span dir="ltr">PowerShell</span> و در لینوکس ترمینال را باز کنید. فقط دستور مربوط به سیستم خود را کپی کنید، در همان پنجره بچسبانید و <span dir="ltr">Enter</span> را بزنید.
+ابتدا برنامهٔ دسکتاپ یا خط فرمان مستقل <span dir="ltr">OpenCode</span> را نصب کنید. سپس در ویندوز <span dir="ltr">PowerShell</span> و در لینوکس ترمینال را باز کنید. دستور مربوط به سیستم خود را کپی کنید، در همان پنجره بچسبانید و <span dir="ltr">Enter</span> را بزنید.
 
 **لینوکس**
 
@@ -58,7 +58,7 @@ xcsync configure
 - گزینهٔ <span dir="ltr"><strong>Inspect model details</strong></span> نوع مدل، پشتیبانی از فراخوانی ابزار، قالب‌های ورودی و خروجی، دما، سطوح استدلال، خروجی ساختاریافته، محدودیت‌های توکن، خانوادهٔ مدل، تاریخ انتشار و قیمت‌ها را نشان می‌دهد. کنار هر مقدار، منبع آن را می‌بینید. عبارت <span dir="ltr"><code>unknown</code></span> یعنی برای آن مورد اطلاعاتی در دسترس نیست.
 - با گزینهٔ <span dir="ltr"><strong>Override model capabilities</strong></span> می‌توانید یک تنظیم را فقط برای همان مدل و حساب تغییر دهید. مثلاً اگر مدل درخواست‌های دارای ابزار را رد می‌کند، <span dir="ltr"><strong>Tool calling</strong></span> و سپس <span dir="ltr"><strong>No</strong></span> را انتخاب کنید. برای بازگشت به تشخیص خودکار، دوباره همان تنظیم را باز کنید و <span dir="ltr"><strong>Automatic detection</strong></span> را بزنید. بقیهٔ تنظیمات حفظ می‌شوند.
 
-تغییرات پس از چند ثانیه در <span dir="ltr">OpenCode</span> اعمال می‌شوند. همگام‌سازی، تغییر فهرست انتخابی و تعویض کلید، تنظیمات اختصاصی مدل‌ها را حفظ می‌کنند. برای ارتقا به نسخهٔ <span dir="ltr">0.2.0</span>، نصب‌کننده را دوباره اجرا کنید و سپس <span dir="ltr"><code>xcsync sync</code></span> را بزنید تا افزونه به‌روز شود. حساب‌های قبلی و حافظهٔ نهانی که فقط شناسهٔ مدل‌ها را دارد همچنان قابل استفاده‌اند.
+تغییرات پس از چند ثانیه در <span dir="ltr">OpenCode</span> اعمال می‌شوند. همگام‌سازی، تغییر فهرست انتخابی و تعویض کلید، تنظیمات اختصاصی مدل‌ها را حفظ می‌کنند. برای ارتقا به نسخهٔ <span dir="ltr">0.3.0</span>، نصب‌کننده را دوباره اجرا کنید و سپس <span dir="ltr"><code>xcsync sync</code></span> را بزنید تا افزونه به‌روز شود. حساب‌های قبلی و حافظهٔ نهانی که فقط شناسهٔ مدل‌ها را دارد همچنان قابل استفاده‌اند.
 
 <details>
 <summary>آزمایش پاسخ مدل‌ها</summary>
@@ -72,15 +72,15 @@ xcsync configure
 <details>
 <summary>فرمان‌ها، به‌روزرسانی و حذف</summary>
 
-| فرمان | کاربرد |
-| --- | --- |
-| <span dir="ltr"><code>xcsync</code></span> | باز کردن راهنمای تعاملی |
-| <span dir="ltr"><code>xcsync configure</code></span> | افزودن ارائه‌دهنده |
-| <span dir="ltr"><code>xcsync sync</code></span> | نمایش مدل‌های اضافه‌شده (`+`)، حذف‌شده (`-`) و مدل‌هایی که فقط مشخصاتشان تغییر کرده (`~`) |
-| <span dir="ltr"><code>xcsync status</code></span> | نمایش تعداد مدل‌های فعال، آخرین بررسی موفق و خطاها |
-| <span dir="ltr"><code>xcsync providers</code></span> | بررسی و تغییر قابلیت‌ها، آزمایش پاسخ مدل‌ها و مدیریت حساب‌ها |
-| <span dir="ltr"><code>xcsync restore</code></span> | بازگرداندن انتخاب مدل‌ها، تنظیمات اختصاصی و فاصلهٔ همگام‌سازی قبلی |
-| <span dir="ltr"><code>xcsync uninstall</code></span> | حذف حساب‌ها، افزونه، داده‌ها و فایل‌های نصب‌شدهٔ <span dir="ltr">xcsync</span> |
+| فرمان                                                | کاربرد                                                                                    |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| <span dir="ltr"><code>xcsync</code></span>           | باز کردن راهنمای تعاملی                                                                   |
+| <span dir="ltr"><code>xcsync configure</code></span> | افزودن ارائه‌دهنده                                                                        |
+| <span dir="ltr"><code>xcsync sync</code></span>      | نمایش مدل‌های اضافه‌شده (`+`)، حذف‌شده (`-`) و مدل‌هایی که فقط مشخصاتشان تغییر کرده (`~`) |
+| <span dir="ltr"><code>xcsync status</code></span>    | نمایش تعداد مدل‌های فعال، آخرین بررسی موفق و خطاها                                        |
+| <span dir="ltr"><code>xcsync providers</code></span> | بررسی و تغییر قابلیت‌ها، آزمایش پاسخ مدل‌ها و مدیریت حساب‌ها                              |
+| <span dir="ltr"><code>xcsync restore</code></span>   | بازگرداندن انتخاب مدل‌ها، تنظیمات اختصاصی و فاصلهٔ همگام‌سازی قبلی                         |
+| <span dir="ltr"><code>xcsync uninstall</code></span> | حذف حساب‌ها، افزونه، داده‌ها و فایل‌های نصب‌شدهٔ <span dir="ltr">xcsync</span>             |
 
 برای به‌روزرسانی، دستور نصب را دوباره اجرا کنید و بعد <span dir="ltr"><code>xcsync sync</code></span> را بزنید. هنگام حذف، برنامه از شما تأیید می‌گیرد. <span dir="ltr">OpenCode</span> و حساب‌های دیگر باقی می‌مانند.
 
@@ -89,7 +89,7 @@ xcsync configure
 <details>
 <summary>سازگاری، رفع مشکل و جزئیات فنی</summary>
 
-ویندوز و لینوکس با <span dir="ltr">glibc</span> روی <span dir="ltr">x64</span> و <span dir="ltr">ARM64</span> پشتیبانی می‌شوند. می‌توانید <span dir="ltr">OpenCode</span> را مستقیم یا با <span dir="ltr">npm</span> نصب کنید. در ویندوز، اگر فایل قدیمی <span dir="ltr"><code>xcsync.exe</code></span> را دارید، پیش از نصب آن را حذف کنید.
+ویندوز و لینوکس با <span dir="ltr">glibc</span> روی <span dir="ltr">x64</span> و <span dir="ltr">ARM64</span> پشتیبانی می‌شوند. <span dir="ltr">xcsync</span> می‌تواند از خط فرمان همراه نصب‌کنندهٔ ویندوز، بسته‌های دسکتاپ لینوکس یا <span dir="ltr">AppImage</span> متصل استفاده کند. هنگام استفاده از <span dir="ltr">AppImage</span>، برنامه را باز نگه دارید. در این نصب‌ها، خط فرمان جداگانه لازم نیست. خط فرمان مستقل که مستقیم یا با <span dir="ltr">npm</span> نصب شده هم کار می‌کند. در ویندوز، اگر فایل قدیمی <span dir="ltr"><code>xcsync.exe</code></span> را دارید، پیش از نصب آن را حذف کنید.
 
 وقتی افزونهٔ <span dir="ltr">OpenCode</span> فعال است، فهرست مدل‌ها هر ۵، ۱۵، ۳۰ یا ۶۰ دقیقه به‌روز می‌شود. پس از راه‌اندازی می‌توانید از <span dir="ltr">xcsync</span> خارج شوید. در حالت دستی، <span dir="ltr">xcsync</span> فقط هنگام راه‌اندازی، تعویض کلید یا اجرای <span dir="ltr"><code>xcsync sync</code></span> فهرست را می‌گیرد. اگر همگام‌سازی شکست بخورد، ابزار خط فرمان با کد خروج غیرصفر پایان می‌یابد.
 

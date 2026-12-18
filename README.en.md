@@ -4,11 +4,11 @@
 
 xcsync keeps your model list and capabilities up to date in OpenCode. If a model disappears and later returns, xcsync remembers your selection and any settings you changed for that model.
 
-You’ll need the [OpenCode CLI](https://opencode.ai/docs/) (v2.4.3 or later in v2) and an API URL and key from an OpenAI-compatible provider.
+You’ll need [OpenCode](https://opencode.ai/docs/) v2.4.3 or later and an API URL and key from an OpenAI-compatible provider. On Linux and Windows, xcsync works with either the standalone CLI or the Desktop app’s bundled CLI.
 
 ## Install
 
-Open PowerShell on Windows or a terminal on Linux. Copy only the command for your system, paste it and press Enter.
+Open PowerShell on Windows or a terminal on Linux. Install OpenCode Desktop or the standalone CLI first, then copy the command for your system, paste it and press Enter.
 
 **Linux**
 
@@ -44,7 +44,7 @@ Run `xcsync providers`, choose an account and search for a model by name under e
 - **Inspect model details** shows the model type, tool calling, input and output formats, temperature, reasoning efforts, structured output, token limits, family, release date and prices. Each value includes its source. `unknown` means xcsync has no value for that field.
 - **Override model capabilities** lets you change one field for that model on that account. For example, if a model rejects tools, choose **Tool calling** and **No**. To undo the change, select that field again and choose **Automatic detection**. Other settings stay in place.
 
-OpenCode picks up edits within a few seconds. Syncing, changing your model selection or replacing the API key preserves overrides. To upgrade to v0.2.0, rerun the installer and run `xcsync sync` to update the plugin. Existing profiles and ID-only caches still work.
+OpenCode picks up edits within a few seconds. Syncing, changing your model selection or replacing the API key preserves overrides. To upgrade to v0.3.0, rerun the installer and run `xcsync sync` to update the plugin. Existing profiles and ID-only caches still work.
 
 <details>
 <summary>Test model replies</summary>
@@ -58,15 +58,15 @@ Once you confirm, OpenCode uses your account with that provider to ask each mode
 <details>
 <summary>Commands, updates and removal</summary>
 
-| Command            | What it does                                                                   |
-| ------------------ | ------------------------------------------------------------------------------ |
-| `xcsync`           | Opens the wizard                                                               |
-| `xcsync configure` | Connects another provider                                                      |
-| `xcsync sync`      | Reports added (`+`), missing (`-`) and metadata-only (`~`) changes            |
-| `xcsync status`    | Shows enabled counts, last successful checks and errors                        |
-| `xcsync providers` | Inspects or overrides capabilities, tests replies and manages accounts         |
-| `xcsync restore`   | Restores the previous selections, overrides and refresh intervals              |
-| `xcsync uninstall` | Removes xcsync accounts, plugin, data and installed files                       |
+| Command            | What it does                                                           |
+| ------------------ | ---------------------------------------------------------------------- |
+| `xcsync`           | Opens the wizard                                                       |
+| `xcsync configure` | Connects another provider                                              |
+| `xcsync sync`      | Reports added (`+`), missing (`-`) and metadata-only (`~`) changes     |
+| `xcsync status`    | Shows enabled counts, last successful checks and errors                |
+| `xcsync providers` | Inspects or overrides capabilities, tests replies and manages accounts |
+| `xcsync restore`   | Restores the previous selections, overrides and refresh intervals      |
+| `xcsync uninstall` | Removes xcsync accounts, plugin, data and installed files              |
 
 To update, run the install command again, then run `xcsync sync`. Uninstall asks for confirmation and leaves OpenCode and other providers installed.
 
@@ -75,7 +75,7 @@ To update, run the install command again, then run `xcsync sync`. Uninstall asks
 <details>
 <summary>Compatibility, troubleshooting and technical details</summary>
 
-Windows and Linux (glibc) support x64 and ARM64. OpenCode can be installed directly or through npm. Remove any old `xcsync.exe` before installing on Windows.
+Windows and Linux (glibc) support x64 and ARM64. xcsync can use the CLI bundled with the Windows installer and Linux Desktop packages, or the mounted Linux AppImage. Keep the AppImage running while using xcsync. A separate CLI installation is not needed with these Desktop installs. A standalone CLI installed directly or through npm also works. Remove any old `xcsync.exe` before installing on Windows.
 
 While the OpenCode plugin is loaded, it refreshes every 5, 15, 30 or 60 minutes. You can exit xcsync after setup. Manual mode fetches the list during setup, after a key replacement, or when you run `xcsync sync`. A failed sync returns a nonzero exit code.
 

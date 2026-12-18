@@ -10,18 +10,12 @@ import {
 import plugin from "../../generated/plugin.js" with { type: "text" };
 import { Problem } from "../discovery";
 import { idFor, profiles, write, type Profile } from "../state";
+import { openCodeCommand, openCodeEnvironment } from "./command";
 import type { ModelDetails } from "./model";
 
-function openCodeCommand() {
-  if (process.platform === "win32" && !Bun.which("opencode.exe"))
-    return ["cmd.exe", "/d", "/c", "opencode"];
-  return ["opencode"];
-}
-
 export function paths() {
-  // Bun otherwise inherits the original runtime flag even after it is deleted.
-  const env = { ...process.env };
-  const command = openCodeCommand();
+  const env = openCodeEnvironment();
+  const command = openCodeCommand(env);
   const version = Bun.spawnSync([...command, "--version"], { env })
     .stdout.toString()
     .match(/(\d+)\.(\d+)\.(\d+)/);
@@ -42,10 +36,17 @@ export function paths() {
   return {
     root: join(dir, "xcsync"),
     entry: join(dir, "plugins", "xcsync", "index.js"),
+    command,
   };
 }
 export async function client() {
-  const service = await Service.ensure({ version: (v) => /^v?2\./.test(v) });
+  const env = openCodeEnvironment();
+  const { command } = paths();
+  const service = await Service.ensure({
+    version: (v) => /^v?2\./.test(v),
+    command: [...command, "serve", "--service"],
+    env,
+  });
   return OpenCode.make({
     baseUrl: service.url,
     headers: Service.headers(service),

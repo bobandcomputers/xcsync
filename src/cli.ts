@@ -546,10 +546,6 @@ async function main() {
     process.exitCode = 2;
     return console.log("Usage: xcsync uninstall [--yes]");
   }
-  if (!Bun.which("opencode"))
-    throw new Problem(
-      "Install OpenCode v2.4.3 or newer first. See https://opencode.ai/docs/",
-    );
   const { root, entry } = paths();
   if (command === "uninstall") {
     if (!skipUninstallConfirm && !process.stdin.isTTY)

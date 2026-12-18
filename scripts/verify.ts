@@ -12,12 +12,14 @@ import { resolve, join, dirname, delimiter } from "node:path";
 import { version } from "../package.json";
 import { checkModel } from "../src/model-check";
 import { client, modelDetails, paths, testProvider } from "../src/opencode";
+import { resolveOpenCodeCommand } from "../src/opencode/command";
 import { cacheFile, cached, profiles, write, type Profile } from "../src/state";
 import { fallback } from "@opencode/client/service";
 
 const windows = process.platform === "win32";
 const target = `${windows ? "windows" : "linux"}-${process.arch}`;
-const opencode = windows ? ["cmd.exe", "/d", "/c", "opencode"] : ["opencode"];
+const opencode = resolveOpenCodeCommand()[0];
+assert.ok(opencode, "OpenCode Desktop or CLI was not found");
 assert.equal(
   process.argv[2],
   target,
@@ -55,6 +57,8 @@ if (!process.argv[3]) {
     XDG_CACHE_HOME: join(sandbox, "cache"),
     XDG_DATA_HOME: join(sandbox, "data"),
     OPENCODE_DISABLE_MODELS_FETCH: "1",
+    XCSYNC_OPENCODE_CLI:
+      windows && opencode[0] === "cmd.exe" ? opencode[3] : opencode[0],
   });
   const result = Bun.spawnSync(
     [process.execPath, import.meta.path, target, sandbox],
@@ -75,6 +79,8 @@ const installedFiles = windows
       join(dirname(installed), "xcsync.js"),
       installed + ".sha256",
       join(dirname(installed), "xcsync.js.sha256"),
+      join(dirname(installed), "xcsync-launcher.ps1"),
+      join(dirname(installed), "xcsync-launcher.ps1.sha256"),
     ]
   : [installed, installed + ".js", installed + ".sha256"];
 const cli = windows ? ["cmd.exe", "/d", "/c", installed] : [installed];

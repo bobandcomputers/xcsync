@@ -1,6 +1,6 @@
 # Releasing xcsync
 
-The release contains one minified JavaScript bundle, `xcsync.js`. The build enforces a 200 KB size limit. The bundle runs through the Bun runtime embedded in native OpenCode 2.4.3 or later in v2.
+The release contains one minified JavaScript bundle, `xcsync.js`. The build enforces a 200 KB size limit. The bundle runs through the Bun runtime embedded in OpenCode v2.4.3 or later, either from the standalone CLI or from the CLI bundled with OpenCode Desktop.
 
 ## Testing and publishing
 
