@@ -146,14 +146,23 @@ const server = Bun.serve({
   },
 });
 async function run(cmd: string[], exit = 0) {
+  if (windows) console.log(`Running ${cmd.join(" ")}`);
   const proc = Bun.spawn(cmd, {
     env: { ...process.env },
     stdout: "pipe",
     stderr: "inherit",
   });
-  const output = await new Response(proc.stdout).text();
-  assert.equal(await proc.exited, exit, cmd.join(" "));
-  return output.trim();
+  const timeout = setTimeout(() => proc.kill(), 120000);
+  try {
+    const [output, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      proc.exited,
+    ]);
+    assert.equal(code, exit, cmd.join(" "));
+    return output.trim();
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 // Bun's pseudo-terminal lets the Linux jobs drive the installed wizard.
 async function manageProvider(action: number, steps: [string, string][]) {
