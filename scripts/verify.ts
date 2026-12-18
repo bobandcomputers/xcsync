@@ -152,16 +152,26 @@ async function run(cmd: string[], exit = 0) {
     stdout: "pipe",
     stderr: "inherit",
   });
-  const timeout = setTimeout(() => proc.kill(), 120000);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const output = new Response(proc.stdout).text();
+  const completed = Promise.all([output, proc.exited]);
+  const timedOut = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      proc.kill();
+      if (windows && proc.pid !== undefined)
+        Bun.spawn(["taskkill", "/PID", String(proc.pid), "/T", "/F"], {
+          stdout: "ignore",
+          stderr: "ignore",
+        });
+      reject(new Error(`Timed out after 120 seconds: ${cmd.join(" ")}`));
+    }, 120000);
+  });
   try {
-    const [output, code] = await Promise.all([
-      new Response(proc.stdout).text(),
-      proc.exited,
-    ]);
+    const [text, code] = await Promise.race([completed, timedOut]);
     assert.equal(code, exit, cmd.join(" "));
-    return output.trim();
+    return text.trim();
   } finally {
-    clearTimeout(timeout);
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 // Bun's pseudo-terminal lets the Linux jobs drive the installed wizard.
