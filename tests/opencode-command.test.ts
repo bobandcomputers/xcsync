@@ -75,7 +75,7 @@ test("honors an explicitly selected Desktop CLI", () => {
 test("does not pass Bun bundle mode to the OpenCode CLI", () => {
   process.env.BUN_BE_BUN = "1";
   try {
-    expect(openCodeEnvironment().BUN_BE_BUN).toBe("");
+    expect(openCodeEnvironment().BUN_BE_BUN).toBeUndefined();
   } finally {
     delete process.env.BUN_BE_BUN;
   }

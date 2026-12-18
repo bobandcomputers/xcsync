@@ -11,7 +11,7 @@ export function openCodeEnvironment(): Record<string, string> {
       (entry): entry is [string, string] => entry[1] !== undefined,
     ),
   );
-  env.BUN_BE_BUN = "";
+  delete env.BUN_BE_BUN;
   return env;
 }
 

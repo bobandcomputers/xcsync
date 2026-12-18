@@ -153,11 +153,35 @@ async function run(cmd: string[], exit = 0) {
     stderr: "inherit",
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const output = new Response(proc.stdout).text();
-  const completed = Promise.all([output, proc.exited]);
+  const reader = proc.stdout.getReader();
+  const chunks: Uint8Array[] = [];
+  let outputDone = false;
+  const readOutput = (async () => {
+    try {
+      for (;;) {
+        const result = await reader.read();
+        if (result.done) break;
+        if (result.value) chunks.push(result.value);
+      }
+    } catch {
+      // A descendant may keep the Windows pipe open after the command exits.
+    } finally {
+      outputDone = true;
+      reader.releaseLock();
+    }
+  })();
+  const completed = proc.exited.then(async (code) => {
+    if (!outputDone) {
+      await Promise.race([readOutput, Bun.sleep(1000)]);
+      if (!outputDone) await reader.cancel().catch(() => {});
+    }
+    await readOutput;
+    return [Buffer.concat(chunks).toString(), code] as const;
+  });
   const timedOut = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       proc.kill();
+      reader.cancel().catch(() => {});
       if (windows && proc.pid !== undefined)
         Bun.spawn(["taskkill", "/PID", String(proc.pid), "/T", "/F"], {
           stdout: "ignore",
