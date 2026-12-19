@@ -1,12 +1,20 @@
 import { Model } from "@opencode/plugin";
 import { inferType, metadata, outputType, type Metadata } from "../metadata";
+import type { ToolCheck } from "../state";
 
 type Source =
-  "override" | "provider" | "exact" | "alias" | "default" | "inferred";
+  | "override"
+  | "verified"
+  | "provider"
+  | "exact"
+  | "alias"
+  | "default"
+  | "inferred";
 export type ModelDetails = {
   values: Metadata;
   sources: Partial<Record<keyof Metadata, Source>>;
   matches: { exact?: string; alias?: string };
+  verification?: ToolCheck;
 };
 
 const families = new Map<string, RegExp>([
@@ -91,6 +99,7 @@ export function resolveModel(
   catalog: ReadonlyMap<string, Model.Info>,
   provider: Metadata = {},
   overrides: Metadata = {},
+  verification?: ToolCheck,
 ): { info: Model.Info; details: ModelDetails } {
   const id = Model.ID.make(raw);
   const fallback = Model.Info.default(providerID, id);
@@ -118,12 +127,15 @@ export function resolveModel(
   if (alias) apply(catalogFields(alias), "alias");
   if (exact) apply(catalogFields(exact), "exact");
   apply(provider, "provider");
+  if (verification?.status === "passed") apply({ tools: true }, "verified");
   apply(overrides, "override");
 
   const kind = values.type!;
   if (kind !== "chat") {
     const supplied = (field: keyof Metadata) =>
-      sources[field] === "override" || sources[field] === "provider";
+      sources[field] === "override" ||
+      sources[field] === "provider" ||
+      sources[field] === "verified";
     const fromChat = (field: "input" | "output") => {
       if (supplied(field)) return false;
       const model = sources[field] === "alias" ? alias : exact;
@@ -198,7 +210,7 @@ export function resolveModel(
     ...(exact && { exact: `${exact.providerID}/${exact.id}` }),
     ...(alias && { alias: `${alias.providerID}/${alias.id}` }),
   };
-  return { info, details: { values, sources, matches } };
+  return { info, details: { values, sources, matches, verification } };
 }
 
 export function modelInfo(
@@ -207,6 +219,7 @@ export function modelInfo(
   catalog: readonly Model.Info[],
   provider?: Metadata,
   overrides?: Metadata,
+  verification?: ToolCheck,
 ): Model.Info {
   return resolveModel(
     providerID,
@@ -214,5 +227,6 @@ export function modelInfo(
     indexCatalog(catalog),
     provider,
     overrides,
+    verification,
   ).info;
 }

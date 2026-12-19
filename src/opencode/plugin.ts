@@ -1,6 +1,6 @@
 import { Provider, Plugin, Rpc } from "@opencode/plugin";
 import { Problem } from "../discovery";
-import { cached, profiles, idFor } from "../state";
+import { cached, idFor, profiles, toolChecks } from "../state";
 import { indexCatalog, resolveModel, type ModelDetails } from "./model";
 import { refresh } from "./refresh";
 
@@ -29,7 +29,7 @@ export default Plugin.define({
     const load = () =>
       profiles(root).map((p) => {
         const { ids = [], metadata = {} } = cached(root, p) ?? {};
-        return { p, ids, metadata };
+        return { p, ids, metadata, checks: toolChecks(root, p) };
       });
     let list = load();
     let last = JSON.stringify(list);
@@ -39,7 +39,7 @@ export default Plugin.define({
         editor.list().flatMap((provider) => [...provider.models.values()]),
       );
       details.clear();
-      for (const { p, ids, metadata } of list) {
+      for (const { p, ids, metadata, checks } of list) {
         const id = Provider.ID.make(idFor(p.name));
         if (editor.get(id)) continue;
         const picks = p.picks && new Set(p.picks);
@@ -61,6 +61,7 @@ export default Plugin.define({
               catalog,
               metadata[raw],
               p.overrides?.[raw],
+              checks[raw],
             );
             models[raw] = model.details;
             return { ...model.info, enabled: !picks || picks.has(raw) };

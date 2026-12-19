@@ -26,6 +26,15 @@ export type Profile = {
   overrides?: Record<string, Metadata>;
 };
 
+export type ToolCheck = {
+  status: "untested" | "passed" | "failed";
+  checked: number;
+  elapsed: number;
+  toolCall: boolean;
+  roundTrip: boolean;
+  error?: string;
+};
+
 export function setOverride<K extends keyof Metadata>(
   p: Profile,
   id: string,
@@ -135,6 +144,59 @@ export function rememberBase(root: string, base: string, all: Profile[]) {
 export function cacheFile(root: string, p: Profile) {
   return join(root, "cache", encodeURIComponent(p.credential) + ".json");
 }
+
+export function toolCheckFile(root: string, p: Profile) {
+  return join(root, "checks", encodeURIComponent(p.name) + ".json");
+}
+
+function validToolCheck(value: unknown): value is ToolCheck {
+  const check = record(value);
+  return (
+    (check.status === "untested" ||
+      check.status === "passed" ||
+      check.status === "failed") &&
+    typeof check.checked === "number" &&
+    Number.isSafeInteger(check.checked) &&
+    check.checked > 0 &&
+    typeof check.elapsed === "number" &&
+    Number.isSafeInteger(check.elapsed) &&
+    check.elapsed >= 0 &&
+    typeof check.toolCall === "boolean" &&
+    typeof check.roundTrip === "boolean" &&
+    (check.error === undefined || typeof check.error === "string")
+  );
+}
+
+export function toolChecks(
+  root: string,
+  p: Profile,
+): Record<string, ToolCheck> {
+  try {
+    const saved = record(
+      JSON.parse(readFileSync(toolCheckFile(root, p), "utf8")),
+    );
+    const checks: Record<string, ToolCheck> = Object.create(null);
+    for (const [id, value] of Object.entries(saved))
+      if (validID(id) && validToolCheck(value)) checks[id] = value;
+    return checks;
+  } catch {
+    return Object.create(null);
+  }
+}
+
+export function saveToolCheck(
+  root: string,
+  p: Profile,
+  id: string,
+  check: ToolCheck,
+) {
+  if (!validID(id) || !validToolCheck(check))
+    throw new Problem("Invalid tool check.");
+  const checks = toolChecks(root, p);
+  checks[id] = check;
+  write(toolCheckFile(root, p), JSON.stringify(checks, null, 2));
+}
+
 export function cached(root: string, p: Profile): Catalog | undefined {
   try {
     const c = JSON.parse(readFileSync(cacheFile(root, p), "utf8"));
@@ -172,4 +234,18 @@ export function saveCatalog(
       error,
     }),
   );
+  const checks = toolChecks(root, p);
+  let changed = false;
+  for (const id of ids) {
+    if (checks[id]) continue;
+    checks[id] = {
+      status: "untested",
+      checked: now,
+      elapsed: 0,
+      toolCall: false,
+      roundTrip: false,
+    };
+    changed = true;
+  }
+  if (changed) write(toolCheckFile(root, p), JSON.stringify(checks, null, 2));
 }

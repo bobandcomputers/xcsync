@@ -57,7 +57,12 @@ export function displayValue(
   return String(value);
 }
 
-export function describeModel({ values, sources, matches }: ModelDetails) {
+export function describeModel({
+  values,
+  sources,
+  matches,
+  verification,
+}: ModelDetails) {
   const lines = fields.map((field) => {
     const source = sources[field];
     const value = displayValue(field, values[field]);
@@ -67,5 +72,14 @@ export function describeModel({ values, sources, matches }: ModelDetails) {
     if (Object.values(sources).includes(kind))
       lines.push(`OpenCode ${kind} match: ${matches[kind]}`);
   }
+  if (verification)
+    lines.push(
+      `Tool test: ${verification.status}${
+        verification.status === "untested"
+          ? ""
+          : ` (${verification.toolCall ? "call received" : "no call"}, ${verification.roundTrip ? "round trip completed" : "no round trip"})`
+      }`,
+    );
+  else lines.push("Tool test: untested");
   return lines.join("\n");
 }

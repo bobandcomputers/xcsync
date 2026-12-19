@@ -360,7 +360,7 @@ try {
     await overrideTools("\x1b[B\r");
     await checkModels(["first"], 32768, true);
     key = "mock-replacement";
-    await manageProvider(5, [
+    await manageProvider(6, [
       ["API base URL", "\r"],
       ["API key", key + "\r"],
       ["Save the key in OpenCode", "\r"],

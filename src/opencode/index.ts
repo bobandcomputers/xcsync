@@ -9,12 +9,12 @@ import {
 } from "@opencode/client";
 import plugin from "../../generated/plugin.js" with { type: "text" };
 import { Problem } from "../discovery";
-import { idFor, profiles, write, type Profile } from "../state";
+import { idFor, profiles, toolChecks, write, type Profile } from "../state";
 import { openCodeCommand, openCodeEnvironment } from "./command";
 import type { ModelDetails } from "./model";
 
-export function paths() {
-  const env = openCodeEnvironment();
+export function paths(environment = openCodeEnvironment()) {
+  const env = environment;
   const command = openCodeCommand(env);
   const version = Bun.spawnSync([...command, "--version"], { env })
     .stdout.toString()
@@ -108,8 +108,18 @@ export async function modelDetails(
       },
       { signal: AbortSignal.timeout(5000) },
     );
-    if (result.output && Object.keys(result.output).length)
-      return result.output;
+    const output = result.output as Record<string, ModelDetails> | undefined;
+    if (output && Object.keys(output).length) {
+      const checks = toolChecks(root, p);
+      return Object.fromEntries(
+        Object.entries(output).map(([id, details]) => [
+          id,
+          details.verification
+            ? details
+            : { ...details, verification: checks[id] },
+        ]),
+      );
+    }
   } catch {
     // Older plugin versions do not expose inspection.
   }

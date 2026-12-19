@@ -13,6 +13,7 @@ import {
 } from "./opencode";
 import { uninstall } from "./opencode/uninstall";
 import { checkModel } from "./model-check";
+import { checkToolCalling } from "./tool-check";
 import {
   describeModel,
   displayValue,
@@ -40,6 +41,9 @@ import {
   idFor,
   knownBases,
   rememberBase,
+  saveToolCheck,
+  toolCheckFile,
+  toolChecks,
   type Profile,
 } from "./state";
 
@@ -301,6 +305,7 @@ async function manage(root: string, all: Profile[]) {
     inspect: "Inspect model details",
     override: "Override model capabilities",
     test: "Test model replies",
+    verify: "Verify tool calling",
     auto: "Change refresh interval",
     key: "Replace API key",
     remove: "Remove provider",
@@ -311,6 +316,7 @@ async function manage(root: string, all: Profile[]) {
   if (action === "inspect" || action === "override")
     return inspectModel(root, all, p, action === "override");
   if (action === "test") return testModels(root, p);
+  if (action === "verify") return verifyToolModels(root, p, all);
   if (action === "remove") {
     if (
       !(await confirm(
@@ -329,6 +335,7 @@ async function manage(root: string, all: Profile[]) {
     apply(all.filter((x) => x !== p));
     rmSync(join(root, "backup.json"), { force: true });
     rmSync(cacheFile(root, p), { force: true });
+    rmSync(toolCheckFile(root, p), { force: true });
     const account = (await c.credential.list()).find(
       (a) => a.id === p.credential && a.integrationID === idFor(p.name),
     );
@@ -525,6 +532,63 @@ async function testModels(root: string, p: Profile) {
   ui.outro(`${p.name}  ${replied} replied, ${failed} failed.`);
   if (failed) process.exitCode = 1;
 }
+async function verifyToolModels(root: string, p: Profile, all: Profile[]) {
+  const details = await loadDetails(root, p);
+  const ids = Object.keys(details).filter((id) =>
+    supportsTextReply(details[id]!.values),
+  );
+  if (!ids.length) {
+    ui.log.info("No chat models on this provider accept and return text.");
+    return;
+  }
+  const enabled = visible(p, ids);
+  const scope = await choose(
+    `Which models do you want to verify on ${p.name}?`,
+    {
+      ...(enabled.length && enabled.length < ids.length
+        ? { enabled: `Enabled models (${enabled.length})` }
+        : {}),
+      all: `All text chat models (${ids.length})`,
+      some: "Choose models by name",
+    },
+  );
+  const models =
+    scope === "some"
+      ? await pickModels(ids)
+      : scope === "enabled"
+        ? enabled
+        : ids;
+  if (
+    !(await confirm(
+      `Send one tool call and one follow-up request through OpenCode for each model (${models.length * 2} requests)? Provider charges may apply.`,
+      false,
+    ))
+  )
+    return;
+
+  const c = await client();
+  await testProvider(c.provider, p, root);
+  let passed = 0;
+  for (const [index, id] of models.entries()) {
+    const progress = ui.spinner();
+    progress.start(`Verifying tools for ${id} (${index + 1}/${models.length})`);
+    const result = await checkToolCalling(p, id);
+    saveToolCheck(root, p, id, result);
+    if (result.status === "passed") {
+      passed++;
+      progress.stop(
+        `${id} passed (${result.elapsed} ms)  tool call and round trip completed`,
+      );
+    } else {
+      progress.error(
+        `${id} failed (${result.elapsed} ms)  ${result.error ?? "Tool call did not complete."}`,
+      );
+    }
+  }
+  apply(all, false);
+  ui.outro(`${p.name}  ${passed} passed, ${models.length - passed} failed.`);
+  if (passed !== models.length) process.exitCode = 1;
+}
 async function removeXcsync(root: string, entry: string, skipConfirm: boolean) {
   if (
     !skipConfirm &&
@@ -564,7 +628,7 @@ async function main() {
   ) {
     if (!["--help", "-h"].includes(command)) process.exitCode = 2;
     return console.log(
-      `xcsync ${version}\n\nRun xcsync for the wizard.\n  configure   Add a provider\n  providers   Inspect or override capabilities, test replies and manage accounts\n  sync        Fetch model lists and metadata\n  status      Show last refresh and errors\n  restore     Restore previous selections, overrides and refresh intervals\n  uninstall   Remove xcsync, its keys, plugin and local data\n              Add --yes to skip the confirmation prompt`,
+      `xcsync ${version}\n\nRun xcsync for the wizard.\n  configure   Add a provider\n  providers   Inspect capabilities, test replies, verify tools and manage accounts\n  sync        Fetch model lists and metadata\n  status      Show sync time, tool checks and errors\n  restore     Restore previous selections, overrides and refresh intervals\n  uninstall   Remove xcsync, its keys, plugin and local data\n              Add --yes to skip the confirmation prompt`,
     );
   }
   const skipUninstallConfirm = process.argv[3] === "--yes";
@@ -587,8 +651,18 @@ async function main() {
     if (!all.length) return console.log("No providers. Run xcsync configure.");
     for (const p of all) {
       const c = cached(root, p);
+      const checks = Object.values(toolChecks(root, p));
+      const verified = checks.filter(
+        (check) => check.status === "passed",
+      ).length;
+      const failedChecks = checks.filter(
+        (check) => check.status === "failed",
+      ).length;
+      const untested = checks.filter(
+        (check) => check.status === "untested",
+      ).length;
       console.log(
-        `${idFor(p.name)}  ${visible(p, c?.ids ?? []).length} enabled  ${p.minutes ? p.minutes + " min" : "manual"}  ${c?.checked ? new Date(c.checked).toLocaleString() : "never synced"}${c?.error ? "  " + c.error : ""}`,
+        `${idFor(p.name)}  ${visible(p, c?.ids ?? []).length} enabled  ${p.minutes ? p.minutes + " min" : "manual"}  ${c?.checked ? new Date(c.checked).toLocaleString() : "never synced"}${checks.length ? `  tools ${verified} passed, ${failedChecks} failed, ${untested} untested` : ""}${c?.error ? "  " + c.error : ""}`,
       );
     }
     return;
@@ -619,7 +693,10 @@ async function main() {
     apply(all, false);
     return sync(root, all);
   }
-  if (action === "providers") return manage(root, all);
+  if (action === "providers") {
+    apply(all, false);
+    return manage(root, all);
+  }
   const old = profiles(root, "backup.json");
   const changes = all.map((p) => {
     const before = old.find((o) => o.name === p.name);

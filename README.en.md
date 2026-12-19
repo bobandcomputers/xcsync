@@ -44,7 +44,7 @@ Run `xcsync providers`, choose an account and search for a model by name under e
 - **Inspect model details** shows the model type, tool calling, input and output formats, temperature, reasoning efforts, structured output, token limits, family, release date and prices. Each value includes its source. `unknown` means xcsync has no value for that field.
 - **Override model capabilities** lets you change one field for that model on that account. For example, if a model rejects tools, choose **Tool calling** and **No**. To undo the change, select that field again and choose **Automatic detection**. Other settings stay in place.
 
-OpenCode picks up edits within a few seconds. Syncing, changing your model selection or replacing the API key preserves overrides. To upgrade to v0.4.1, rerun the installer and run `xcsync sync` to update the plugin. Existing profiles and ID-only caches still work.
+OpenCode picks up edits within a few seconds. Syncing, changing your model selection or replacing the API key preserves overrides. To upgrade to v0.4.2, rerun the installer. Starting `xcsync providers` or running `xcsync sync` updates the plugin. Existing profiles and ID-only caches still work.
 
 <details>
 <summary>Test model replies</summary>
@@ -56,19 +56,28 @@ Once you confirm, OpenCode uses your account with that provider to ask each mode
 </details>
 
 <details>
+<summary>Verify tool calling</summary>
+
+Run `xcsync providers`, select a provider and choose **Verify tool calling**. xcsync runs one harmless probe tool call and one follow-up request for each selected text chat model through the resolved OpenCode CLI. A pass means OpenCode received the tool call, returned the fixed probe result, and received a final model response after that result. Provider charges may apply.
+
+The check uses a temporary probe plugin and archives the verification session. It does not expose the probe tool after the check finishes. Results are saved per provider and model, and a successful verification takes precedence over unverified tool metadata until the next check.
+
+</details>
+
+<details>
 <summary>Commands, updates and removal</summary>
 
-| Command            | What it does                                                           |
-| ------------------ | ---------------------------------------------------------------------- |
-| `xcsync`           | Opens the wizard                                                       |
-| `xcsync configure` | Connects another provider                                              |
-| `xcsync sync`      | Reports added (`+`), missing (`-`) and metadata-only (`~`) changes     |
-| `xcsync status`    | Shows enabled counts, last successful checks and errors                |
-| `xcsync providers` | Inspects or overrides capabilities, tests replies and manages accounts |
-| `xcsync restore`   | Restores the previous selections, overrides and refresh intervals      |
-| `xcsync uninstall` | Removes xcsync accounts, plugin, data and installed files              |
+| Command            | What it does                                                              |
+| ------------------ | ------------------------------------------------------------------------- |
+| `xcsync`           | Opens the wizard                                                          |
+| `xcsync configure` | Connects another provider                                                 |
+| `xcsync sync`      | Reports added (`+`), missing (`-`) and metadata-only (`~`) changes        |
+| `xcsync status`    | Shows enabled counts, sync time, tool checks and errors                   |
+| `xcsync providers` | Inspects capabilities, tests replies, verifies tools and manages accounts |
+| `xcsync restore`   | Restores the previous selections, overrides and refresh intervals         |
+| `xcsync uninstall` | Removes xcsync accounts, plugin, data and installed files                 |
 
-To update, run the install command again, then run `xcsync sync`. Uninstall asks for confirmation and leaves OpenCode and other providers installed.
+To update, run the install command again. Starting `xcsync providers` or running `xcsync sync` updates the OpenCode plugin. Uninstall asks for confirmation and leaves OpenCode and other providers installed.
 
 </details>
 
@@ -79,7 +88,7 @@ Windows and Linux (glibc) support x64 and ARM64. xcsync can use the CLI bundled 
 
 While the OpenCode plugin is loaded, it refreshes every 5, 15, 30 or 60 minutes. You can exit xcsync after setup. Manual mode fetches the list during setup, after a key replacement, or when you run `xcsync sync`. A failed sync returns a nonzero exit code.
 
-Discovery sends a bearer-authenticated `GET` to the base URL plus `/models`. It expects a complete list such as `{"data":[{"id":"org/model"}]}`. Sync and automatic refresh only fetch the list. **Test model replies** uses OpenCode’s stateless `experimental.generate.text` API with the provider’s configured request format.
+Discovery sends a bearer-authenticated `GET` to the base URL plus `/models`. It expects a complete list such as `{"data":[{"id":"org/model"}]}`. Sync and automatic refresh only fetch the list. **Test model replies** uses OpenCode’s stateless `experimental.generate.text` API with the provider’s configured request format. **Verify tool calling** runs the resolved OpenCode CLI with a temporary probe plugin, so it exercises the same provider adapter used by Desktop and the standalone CLI. The saved result is shown by inspection immediately; OpenCode may still need `/reload` before its live model metadata changes.
 
 ### How xcsync resolves capabilities
 

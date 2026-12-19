@@ -58,7 +58,7 @@ xcsync configure
 - گزینهٔ <span dir="ltr"><strong>Inspect model details</strong></span> نوع مدل، پشتیبانی از فراخوانی ابزار، قالب‌های ورودی و خروجی، دما، سطوح استدلال، خروجی ساختاریافته، محدودیت‌های توکن، خانوادهٔ مدل، تاریخ انتشار و قیمت‌ها را نشان می‌دهد. کنار هر مقدار، منبع آن را می‌بینید. عبارت <span dir="ltr"><code>unknown</code></span> یعنی برای آن مورد اطلاعاتی در دسترس نیست.
 - با گزینهٔ <span dir="ltr"><strong>Override model capabilities</strong></span> می‌توانید یک تنظیم را فقط برای همان مدل و حساب تغییر دهید. مثلاً اگر مدل درخواست‌های دارای ابزار را رد می‌کند، <span dir="ltr"><strong>Tool calling</strong></span> و سپس <span dir="ltr"><strong>No</strong></span> را انتخاب کنید. برای بازگشت به تشخیص خودکار، دوباره همان تنظیم را باز کنید و <span dir="ltr"><strong>Automatic detection</strong></span> را بزنید. بقیهٔ تنظیمات حفظ می‌شوند.
 
-تغییرات پس از چند ثانیه در <span dir="ltr">OpenCode</span> اعمال می‌شوند. همگام‌سازی، تغییر فهرست انتخابی و تعویض کلید، تنظیمات اختصاصی مدل‌ها را حفظ می‌کنند. برای ارتقا به نسخهٔ <span dir="ltr">0.4.1</span>، نصب‌کننده را دوباره اجرا کنید و سپس <span dir="ltr"><code>xcsync sync</code></span> را بزنید تا افزونه به‌روز شود. حساب‌های قبلی و حافظهٔ نهانی که فقط شناسهٔ مدل‌ها را دارد همچنان قابل استفاده‌اند.
+تغییرات پس از چند ثانیه در <span dir="ltr">OpenCode</span> اعمال می‌شوند. همگام‌سازی، تغییر فهرست انتخابی و تعویض کلید، تنظیمات اختصاصی مدل‌ها را حفظ می‌کنند. برای ارتقا به نسخهٔ <span dir="ltr">0.4.2</span>، نصب‌کننده را دوباره اجرا کنید. اجرای <span dir="ltr"><code>xcsync providers</code></span> یا <span dir="ltr"><code>xcsync sync</code></span> افزونه را به‌روز می‌کند. حساب‌های قبلی و حافظهٔ نهانی که فقط شناسهٔ مدل‌ها را دارد همچنان قابل استفاده‌اند.
 
 <details>
 <summary>آزمایش پاسخ مدل‌ها</summary>
@@ -70,6 +70,15 @@ xcsync configure
 </details>
 
 <details>
+<summary>بررسی فراخوانی ابزار</summary>
+
+دستور <span dir="ltr"><code>xcsync providers</code></span> را اجرا کنید، ارائه‌دهنده را انتخاب کنید و گزینهٔ <span dir="ltr"><strong>Verify tool calling</strong></span> را بزنید. برای هر مدل گفت‌وگویی متنی، یک فراخوانی بی‌خطر به ابزار آزمایشی و یک درخواست پیگیری از طریق فایل اجرایی OpenCode اجرا می‌شود. موفقیت یعنی OpenCode فراخوانی ابزار را دریافت کرده، نتیجهٔ ثابت ابزار را برگردانده و پاسخ نهایی مدل را پس از آن نتیجه گرفته است. ممکن است ارائه‌دهنده هزینهٔ درخواست‌ها را دریافت کند.
+
+این بررسی از یک افزونهٔ موقت استفاده می‌کند و جلسهٔ آزمایشی را بایگانی می‌کند. پس از پایان بررسی، ابزار آزمایشی در دسترس نمی‌ماند. نتیجه برای هر ارائه‌دهنده و مدل ذخیره می‌شود و تا زمان بررسی بعدی، نتیجهٔ موفق بر اطلاعات تأییدنشدهٔ قابلیت ابزار اولویت دارد.
+
+</details>
+
+<details>
 <summary>فرمان‌ها، به‌روزرسانی و حذف</summary>
 
 | فرمان                                                | کاربرد                                                                                    |
@@ -77,8 +86,8 @@ xcsync configure
 | <span dir="ltr"><code>xcsync</code></span>           | باز کردن راهنمای تعاملی                                                                   |
 | <span dir="ltr"><code>xcsync configure</code></span> | افزودن ارائه‌دهنده                                                                        |
 | <span dir="ltr"><code>xcsync sync</code></span>      | نمایش مدل‌های اضافه‌شده (`+`)، حذف‌شده (`-`) و مدل‌هایی که فقط مشخصاتشان تغییر کرده (`~`) |
-| <span dir="ltr"><code>xcsync status</code></span>    | نمایش تعداد مدل‌های فعال، آخرین بررسی موفق و خطاها                                        |
-| <span dir="ltr"><code>xcsync providers</code></span> | بررسی و تغییر قابلیت‌ها، آزمایش پاسخ مدل‌ها و مدیریت حساب‌ها                              |
+| <span dir="ltr"><code>xcsync status</code></span>    | نمایش تعداد مدل‌های فعال، زمان همگام‌سازی، بررسی ابزارها و خطاها                          |
+| <span dir="ltr"><code>xcsync providers</code></span> | بررسی قابلیت‌ها، آزمایش پاسخ، بررسی ابزارها و مدیریت حساب‌ها                              |
 | <span dir="ltr"><code>xcsync restore</code></span>   | بازگرداندن انتخاب مدل‌ها، تنظیمات اختصاصی و فاصلهٔ همگام‌سازی قبلی                         |
 | <span dir="ltr"><code>xcsync uninstall</code></span> | حذف حساب‌ها، افزونه، داده‌ها و فایل‌های نصب‌شدهٔ <span dir="ltr">xcsync</span>             |
 
@@ -93,7 +102,7 @@ xcsync configure
 
 وقتی افزونهٔ <span dir="ltr">OpenCode</span> فعال است، فهرست مدل‌ها هر ۵، ۱۵، ۳۰ یا ۶۰ دقیقه به‌روز می‌شود. پس از راه‌اندازی می‌توانید از <span dir="ltr">xcsync</span> خارج شوید. در حالت دستی، <span dir="ltr">xcsync</span> فقط هنگام راه‌اندازی، تعویض کلید یا اجرای <span dir="ltr"><code>xcsync sync</code></span> فهرست را می‌گیرد. اگر همگام‌سازی شکست بخورد، ابزار خط فرمان با کد خروج غیرصفر پایان می‌یابد.
 
-برای دریافت فهرست مدل‌ها، <span dir="ltr">xcsync</span> با احراز هویت <span dir="ltr">Bearer</span> یک درخواست <span dir="ltr"><code>GET</code></span> به نشانی پایه به‌اضافهٔ <span dir="ltr"><code>/models</code></span> می‌فرستد. پاسخ باید فهرست کامل مدل‌ها باشد، مانند <span dir="ltr"><code>{"data":[{"id":"org/model"}]}</code></span>. همگام‌سازی دستی و خودکار فقط فهرست مدل‌ها را می‌گیرند. گزینهٔ <span dir="ltr"><strong>Test model replies</strong></span> از طریق <span dir="ltr"><code>experimental.generate.text</code></span> در <span dir="ltr">OpenCode</span> و با قالب درخواستی که برای ارائه‌دهنده انتخاب کرده‌اید، پاسخ مدل‌ها را آزمایش می‌کند.
+برای دریافت فهرست مدل‌ها، <span dir="ltr">xcsync</span> با احراز هویت <span dir="ltr">Bearer</span> یک درخواست <span dir="ltr"><code>GET</code></span> به نشانی پایه به‌اضافهٔ <span dir="ltr"><code>/models</code></span> می‌فرستد. پاسخ باید فهرست کامل مدل‌ها باشد، مانند <span dir="ltr"><code>{"data":[{"id":"org/model"}]}</code></span>. همگام‌سازی دستی و خودکار فقط فهرست مدل‌ها را می‌گیرند. گزینهٔ <span dir="ltr"><strong>Test model replies</strong></span> از طریق <span dir="ltr"><code>experimental.generate.text</code></span> در <span dir="ltr">OpenCode</span> و با قالب درخواستی که برای ارائه‌دهنده انتخاب کرده‌اید، پاسخ مدل‌ها را آزمایش می‌کند. گزینهٔ <span dir="ltr"><strong>Verify tool calling</strong></span> فایل اجرایی حل‌شدهٔ <span dir="ltr">OpenCode</span> را با افزونهٔ آزمایشی موقت اجرا می‌کند تا همان مبدل ارائه‌دهنده‌ای را بررسی کند که Desktop و CLI مستقل استفاده می‌کنند.
 
 ### تشخیص قابلیت‌های مدل
 
