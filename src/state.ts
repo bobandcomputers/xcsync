@@ -93,6 +93,45 @@ export function profiles(root: string, file = "profiles.json"): Profile[] {
     throw new Problem("Cannot read the xcsync profile file. Check " + path);
   }
 }
+function readBases(root: string): string[] {
+  const path = join(root, "bases.json");
+  if (!existsSync(path)) return [];
+  try {
+    const saved = JSON.parse(readFileSync(path, "utf8")) as unknown;
+    if (!Array.isArray(saved)) throw Error();
+    return [
+      ...new Set(
+        saved.map((base) => {
+          if (typeof base !== "string" || endpoint(base) !== base)
+            throw Error();
+          return base;
+        }),
+      ),
+    ];
+  } catch {
+    throw new Problem("Cannot read saved API base URLs. Check " + path);
+  }
+}
+export function knownBases(root: string, all: Profile[]) {
+  return [
+    ...new Set([
+      ...readBases(root),
+      ...all.toReversed().map((profile) => profile.base),
+    ]),
+  ];
+}
+export function rememberBase(root: string, base: string, all: Profile[]) {
+  const recent = endpoint(base);
+  const saved = knownBases(root, all);
+  write(
+    join(root, "bases.json"),
+    JSON.stringify(
+      [recent, ...saved.filter((value) => value !== recent)],
+      null,
+      2,
+    ),
+  );
+}
 export function cacheFile(root: string, p: Profile) {
   return join(root, "cache", encodeURIComponent(p.credential) + ".json");
 }

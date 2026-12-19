@@ -38,6 +38,8 @@ import {
   setOverride,
   visible,
   idFor,
+  knownBases,
+  rememberBase,
   type Profile,
 } from "./state";
 
@@ -142,6 +144,36 @@ async function fetchList(base: string, key: string) {
     throw e;
   }
 }
+async function baseURL(root: string, all: Profile[]) {
+  const saved = knownBases(root, all);
+  if (saved.length) {
+    const selected = await ask(
+      ui.select({
+        message: "API base URL",
+        options: [
+          ...saved.map((value) => ({ value, label: value })),
+          { value: "new", label: "Enter a new URL" },
+        ],
+      }),
+    );
+    if (selected !== "new") return selected;
+  }
+  return endpoint(
+    await ask(
+      ui.text({
+        message: "API base URL",
+        placeholder: "https://api.example.com/v1",
+        validate: (v) => {
+          try {
+            endpoint(v ?? "");
+          } catch (e) {
+            return failure(e);
+          }
+        },
+      }),
+    ),
+  );
+}
 async function connect(root: string, all: Profile[], previous?: Profile) {
   if (!previous)
     await choose("Choose your coding world", { opencode: "OpenCode" });
@@ -159,23 +191,7 @@ async function connect(root: string, all: Profile[], previous?: Profile) {
               : undefined,
       }),
     ));
-  const base =
-    previous?.base ??
-    endpoint(
-      await ask(
-        ui.text({
-          message: "API base URL",
-          placeholder: "https://api.example.com/v1",
-          validate: (v) => {
-            try {
-              endpoint(v ?? "");
-            } catch (e) {
-              return failure(e);
-            }
-          },
-        }),
-      ),
-    );
+  const base = await baseURL(root, all);
   ui.log.info(`Using ${base}/models`);
   const key = (await keyPrompt()).trim();
   const models = await fetchList(base, key);
@@ -231,6 +247,13 @@ async function connect(root: string, all: Profile[], previous?: Profile) {
   } catch (e) {
     await c.credential.remove({ credentialID: cred.id });
     throw e;
+  }
+  try {
+    rememberBase(root, base, all);
+  } catch (e) {
+    ui.log.info(
+      `Provider configured, but the API base URL could not be remembered: ${failure(e)}`,
+    );
   }
   if (previous)
     await c.credential.remove({ credentialID: previous.credential });
@@ -295,6 +318,13 @@ async function manage(root: string, all: Profile[]) {
       ))
     )
       return;
+    try {
+      rememberBase(root, p.base, all);
+    } catch (e) {
+      ui.log.info(
+        `Provider will be removed, but its API base URL could not be remembered: ${failure(e)}`,
+      );
+    }
     const c = await client();
     apply(all.filter((x) => x !== p));
     rmSync(join(root, "backup.json"), { force: true });
