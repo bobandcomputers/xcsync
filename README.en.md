@@ -44,7 +44,7 @@ Run `xcsync providers`, choose an account and search for a model by name under e
 - **Inspect model details** shows the model type, tool calling, input and output formats, temperature, reasoning efforts, structured output, token limits, family, release date and prices. Each value includes its source. `unknown` means xcsync has no value for that field.
 - **Override model capabilities** lets you change one field for that model on that account. For example, if a model rejects tools, choose **Tool calling** and **No**. To undo the change, select that field again and choose **Automatic detection**. Other settings stay in place.
 
-OpenCode picks up edits within a few seconds. Syncing, changing your model selection or replacing the API key preserves overrides. To upgrade to v0.4.0, rerun the installer and run `xcsync sync` to update the plugin. Existing profiles and ID-only caches still work.
+OpenCode picks up edits within a few seconds. Syncing, changing your model selection or replacing the API key preserves overrides. To upgrade to v0.4.1, rerun the installer and run `xcsync sync` to update the plugin. Existing profiles and ID-only caches still work.
 
 <details>
 <summary>Test model replies</summary>
