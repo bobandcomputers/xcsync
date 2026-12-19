@@ -192,7 +192,7 @@ async function run(cmd: string[], exit = 0) {
   });
   try {
     const [text, code] = await Promise.race([completed, timedOut]);
-    assert.equal(code, exit, cmd.join(" "));
+    assert.equal(code, exit, `${cmd.join(" ")}\n${text}`);
     return text.trim();
   } finally {
     if (timer !== undefined) clearTimeout(timer);
@@ -331,7 +331,6 @@ try {
   }
   await run([...opencode, "service", "stop"]);
   assert.match(await run([...cli, "sync"]), /~ first \(metadata changed\)/);
-  c = await client();
   const diagnosis = JSON.parse(await run([...cli, "doctor", "--json"])) as {
     ok?: boolean;
   };
@@ -340,6 +339,7 @@ try {
     ok?: boolean;
   };
   assert.equal(status.ok, true, JSON.stringify(status));
+  c = await client();
   const first = await checkModels(["first"], 32768);
   assert.equal(first?.capabilities.tools, false);
   assert.deepEqual(first.capabilities.input, ["text"]);

@@ -171,21 +171,32 @@ async function inspectService(
   try {
     const c = await client();
     base.reachable = true;
-    try {
-      const result = await c.provider.list({
-        location: { directory: configDir },
-      });
-      for (const provider of result.data) {
-        const settings = object(provider.settings);
-        base.registered[String(provider.id)] = {
-          base:
-            typeof settings?.baseURL === "string"
-              ? settings.baseURL
-              : undefined,
-        };
+    const registrationDeadline = Date.now() + (all.length ? 5000 : 0);
+    while (true) {
+      try {
+        const result = await c.provider.list({
+          location: { directory: configDir },
+        });
+        base.registered = Object.create(null);
+        for (const provider of result.data) {
+          const settings = object(provider.settings);
+          base.registered[String(provider.id)] = {
+            base:
+              typeof settings?.baseURL === "string"
+                ? settings.baseURL
+                : undefined,
+          };
+        }
+      } catch (error) {
+        base.error = errorMessage(error);
+        break;
       }
-    } catch (error) {
-      base.error = errorMessage(error);
+
+      const allRegistered = all.every((profile) =>
+        Object.hasOwn(base.registered, idFor(profile.name)),
+      );
+      if (allRegistered || Date.now() >= registrationDeadline) break;
+      await Bun.sleep(200);
     }
 
     try {
