@@ -332,6 +332,14 @@ try {
   await run([...opencode, "service", "stop"]);
   assert.match(await run([...cli, "sync"]), /~ first \(metadata changed\)/);
   c = await client();
+  const diagnosis = JSON.parse(await run([...cli, "doctor", "--json"])) as {
+    ok?: boolean;
+  };
+  assert.equal(diagnosis.ok, true, JSON.stringify(diagnosis));
+  const status = JSON.parse(await run([...cli, "status", "--json"])) as {
+    ok?: boolean;
+  };
+  assert.equal(status.ok, true, JSON.stringify(status));
   const first = await checkModels(["first"], 32768);
   assert.equal(first?.capabilities.tools, false);
   assert.deepEqual(first.capabilities.input, ["text"]);
@@ -408,7 +416,7 @@ try {
   );
   offline = true;
   await run([...cli, "sync"], 1);
-  assert.match(await run([...cli, "status"]), /503/);
+  assert.match(await run([...cli, "status"], 1), /503/);
   await checkModels(["org/second"], 16384);
   assert.equal(cached(root, profile)?.metadata["org/second"]?.context, 16384);
   assert.equal(requests, windows ? 4 : 5);
@@ -464,7 +472,7 @@ try {
   );
   assert.equal(remainingPathEntries, "0");
   console.log(
-    `${target} ${version} passed install, update, sync, model registration, inspection, override, reply, outage and uninstall checks`,
+    `${target} ${version} passed install, update, sync, doctor, model registration, inspection, override, reply, outage and uninstall checks`,
   );
 } finally {
   server.stop(true);

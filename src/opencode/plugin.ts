@@ -5,6 +5,7 @@ import { indexCatalog, resolveModel, type ModelDetails } from "./model";
 import { refresh } from "./refresh";
 
 declare const XCSYNC_ROOT: string;
+declare const XCSYNC_VERSION: string;
 const inspection = Rpc.define({
   id: "xcsync",
   methods: {
@@ -16,6 +17,15 @@ const inspection = Rpc.define({
         additionalProperties: false,
       },
       output: { type: "object", additionalProperties: { type: "object" } },
+    },
+    diagnostics: {
+      input: {
+        type: "object",
+        properties: {},
+        required: [],
+        additionalProperties: false,
+      },
+      output: { type: "object", additionalProperties: true },
     },
   },
   events: {},
@@ -74,6 +84,17 @@ export default Plugin.define({
       async models(input) {
         const { providerID } = input as { providerID: string };
         return details.get(providerID) ?? {};
+      },
+      async diagnostics() {
+        return {
+          version: XCSYNC_VERSION,
+          root,
+          providers: list.map(({ p, ids }) => ({
+            id: idFor(p.name),
+            name: p.name,
+            ids,
+          })),
+        };
       },
     });
     let busy = false;

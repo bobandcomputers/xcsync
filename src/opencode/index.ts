@@ -1,6 +1,7 @@
-import { dirname, join, isAbsolute } from "node:path";
+import { dirname, join } from "node:path";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { Service } from "@opencode/client/service";
+import { version } from "../../package.json";
 import {
   OpenCode,
   isProviderNotFoundError,
@@ -10,29 +11,22 @@ import {
 import plugin from "../../generated/plugin.js" with { type: "text" };
 import { Problem } from "../discovery";
 import { idFor, profiles, toolChecks, write, type Profile } from "../state";
-import { openCodeCommand, openCodeEnvironment } from "./command";
+import {
+  openCodeCommand,
+  openCodeConfigDirectory,
+  openCodeEnvironment,
+} from "./command";
 import type { ModelDetails } from "./model";
 
 export function paths(environment = openCodeEnvironment()) {
   const env = environment;
   const command = openCodeCommand(env);
-  const version = Bun.spawnSync([...command, "--version"], { env })
-    .stdout.toString()
-    .match(/(\d+)\.(\d+)\.(\d+)/);
-  if (
-    !version ||
-    version[1] !== "2" ||
-    Number(version[2]) < 4 ||
-    (version[2] === "4" && Number(version[3]) < 3)
-  )
-    throw new Problem("Use OpenCode v2.4.3 or a newer v2 release.");
-  const proc = Bun.spawnSync([...command, "debug", "paths", "config"], {
-    env,
-    stderr: "pipe",
-  });
-  const dir = proc.stdout.toString().trim();
-  if (proc.exitCode || !isAbsolute(dir))
-    throw new Problem("Install OpenCode v2.4.3 or newer and check your PATH.");
+  const config = openCodeConfigDirectory(command, env);
+  if ("error" in config)
+    throw new Problem(
+      "Install OpenCode v2.4.3 or newer and check your PATH. " + config.error,
+    );
+  const dir = config.directory;
   return {
     root: join(dir, "xcsync"),
     entry: join(dir, "plugins", "xcsync", "index.js"),
@@ -135,7 +129,13 @@ export function apply(next: Profile[], preferencesChanged = true) {
   if (current && !current.startsWith(marker))
     throw new Problem("Another plugin already uses " + entry);
   const code =
-    marker + "const XCSYNC_ROOT=" + JSON.stringify(root) + ";\n" + plugin;
+    marker +
+    "const XCSYNC_VERSION=" +
+    JSON.stringify(version) +
+    ";\nconst XCSYNC_ROOT=" +
+    JSON.stringify(root) +
+    ";\n" +
+    plugin;
   if (preferencesChanged && previous.length)
     write(join(root, "backup.json"), JSON.stringify(previous));
   if (next.length && code !== current) write(entry, code);

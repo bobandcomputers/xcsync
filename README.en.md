@@ -44,7 +44,7 @@ Run `xcsync providers`, choose an account and search for a model by name under e
 - **Inspect model details** shows the model type, tool calling, input and output formats, temperature, reasoning efforts, structured output, token limits, family, release date and prices. Each value includes its source. `unknown` means xcsync has no value for that field.
 - **Override model capabilities** lets you change one field for that model on that account. For example, if a model rejects tools, choose **Tool calling** and **No**. To undo the change, select that field again and choose **Automatic detection**. Other settings stay in place.
 
-OpenCode picks up edits within a few seconds. Syncing, changing your model selection or replacing the API key preserves overrides. To upgrade to v0.4.4, rerun the installer. Starting `xcsync providers` or running `xcsync sync` updates the plugin. Existing profiles and ID-only caches still work.
+OpenCode picks up edits within a few seconds. Syncing, changing your model selection or replacing the API key preserves overrides. To upgrade to v0.5.0, rerun the installer. Starting `xcsync providers` or running `xcsync sync` updates the plugin. Existing profiles and ID-only caches still work.
 
 <details>
 <summary>Test model replies</summary>
@@ -73,11 +73,14 @@ The check uses a temporary probe plugin and archives the verification session. I
 | `xcsync configure` | Connects another provider                                                 |
 | `xcsync sync`      | Reports added (`+`), missing (`-`) and metadata-only (`~`) changes        |
 | `xcsync status`    | Shows enabled counts, sync time, tool checks and errors                   |
+| `xcsync doctor`    | Diagnoses OpenCode executable, config, plugin, service and model state   |
 | `xcsync providers` | Inspects capabilities, tests replies, verifies tools and manages accounts |
 | `xcsync restore`   | Restores the previous selections, overrides and refresh intervals         |
 | `xcsync uninstall` | Removes xcsync accounts, plugin, data and installed files                 |
 
 To update, run the install command again. Starting `xcsync providers` or running `xcsync sync` updates the OpenCode plugin. Uninstall asks for confirmation and leaves OpenCode and other providers installed.
+
+Run `xcsync doctor` when OpenCode shows a missing or stale model. It reports which OpenCode executable xcsync selected, whether it came from Desktop or the standalone CLI, the active config directory, the installed plugin version, the running service version, and provider model registration. It gives the next command when a state is stale. Add `--json` to `doctor`, `status` or `sync` for machine-readable output. These commands return a nonzero exit code when they find a problem.
 
 </details>
 
@@ -98,7 +101,7 @@ For aliases, xcsync recognizes specific vendor prefixes, free variants and Claud
 
 The `inferred` label marks a classification or setting derived from the model name, output format or type. Image, video, embedding, audio and transcription models do not inherit chat tool support. A chat model that accepts images can still be a text model. Choosing a model type does not add an API to your provider. The plugin uses the Chat Completions or Responses adapter you selected.
 
-OpenCode receives tool support, modalities, temperature, limits, family, release time and compatible reasoning variants. Inspection also shows reasoning and structured output when reported. Prices use USD per million tokens. The plugin converts per-token `pricing.prompt` and `pricing.completion` and registers costs only when it has both input and output prices. It does not borrow prices from another provider.
+OpenCode receives tool support, modalities, temperature, limits, family, release time and compatible reasoning variants. Inspection also shows reasoning and structured output when reported. Prices use USD per million tokens. The plugin converts per-token `pricing.prompt` and `pricing.completion` and registers costs only when it has both input and output prices. It does not borrow prices from another provider. `xcsync doctor` compares the saved catalog with the provider and model registrations exposed by the running OpenCode service.
 
 If the endpoint times out, returns an error, or sends an empty or invalid list, xcsync keeps the last successful list. Check `xcsync status` for details. For HTTP 401 or 403, check account permissions or replace the key. For HTTP 404, check whether the URL needs `/v1`. Use HTTPS except for local development on loopback. Redirects and paginated inventories are unsupported.
 

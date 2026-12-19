@@ -58,7 +58,7 @@ xcsync configure
 - گزینهٔ <span dir="ltr"><strong>Inspect model details</strong></span> نوع مدل، پشتیبانی از فراخوانی ابزار، قالب‌های ورودی و خروجی، دما، سطوح استدلال، خروجی ساختاریافته، محدودیت‌های توکن، خانوادهٔ مدل، تاریخ انتشار و قیمت‌ها را نشان می‌دهد. کنار هر مقدار، منبع آن را می‌بینید. عبارت <span dir="ltr"><code>unknown</code></span> یعنی برای آن مورد اطلاعاتی در دسترس نیست.
 - با گزینهٔ <span dir="ltr"><strong>Override model capabilities</strong></span> می‌توانید یک تنظیم را فقط برای همان مدل و حساب تغییر دهید. مثلاً اگر مدل درخواست‌های دارای ابزار را رد می‌کند، <span dir="ltr"><strong>Tool calling</strong></span> و سپس <span dir="ltr"><strong>No</strong></span> را انتخاب کنید. برای بازگشت به تشخیص خودکار، دوباره همان تنظیم را باز کنید و <span dir="ltr"><strong>Automatic detection</strong></span> را بزنید. بقیهٔ تنظیمات حفظ می‌شوند.
 
-تغییرات پس از چند ثانیه در <span dir="ltr">OpenCode</span> اعمال می‌شوند. همگام‌سازی، تغییر فهرست انتخابی و تعویض کلید، تنظیمات اختصاصی مدل‌ها را حفظ می‌کنند. برای ارتقا به نسخهٔ <span dir="ltr">0.4.4</span>، نصب‌کننده را دوباره اجرا کنید. اجرای <span dir="ltr"><code>xcsync providers</code></span> یا <span dir="ltr"><code>xcsync sync</code></span> افزونه را به‌روز می‌کند. حساب‌های قبلی و حافظهٔ نهانی که فقط شناسهٔ مدل‌ها را دارد همچنان قابل استفاده‌اند.
+تغییرات پس از چند ثانیه در <span dir="ltr">OpenCode</span> اعمال می‌شوند. همگام‌سازی، تغییر فهرست انتخابی و تعویض کلید، تنظیمات اختصاصی مدل‌ها را حفظ می‌کنند. برای ارتقا به نسخهٔ <span dir="ltr">0.5.0</span>، نصب‌کننده را دوباره اجرا کنید. اجرای <span dir="ltr"><code>xcsync providers</code></span> یا <span dir="ltr"><code>xcsync sync</code></span> افزونه را به‌روز می‌کند. حساب‌های قبلی و حافظهٔ نهانی که فقط شناسهٔ مدل‌ها را دارد همچنان قابل استفاده‌اند.
 
 <details>
 <summary>آزمایش پاسخ مدل‌ها</summary>
@@ -87,11 +87,12 @@ xcsync configure
 | <span dir="ltr"><code>xcsync configure</code></span> | افزودن ارائه‌دهنده                                                                        |
 | <span dir="ltr"><code>xcsync sync</code></span>      | نمایش مدل‌های اضافه‌شده (`+`)، حذف‌شده (`-`) و مدل‌هایی که فقط مشخصاتشان تغییر کرده (`~`) |
 | <span dir="ltr"><code>xcsync status</code></span>    | نمایش تعداد مدل‌های فعال، زمان همگام‌سازی، بررسی ابزارها و خطاها                          |
+| <span dir="ltr"><code>xcsync doctor</code></span>    | بررسی فایل اجرایی، مسیر تنظیمات، افزونه، سرویس و ثبت مدل‌ها در <span dir="ltr">OpenCode</span> |
 | <span dir="ltr"><code>xcsync providers</code></span> | بررسی قابلیت‌ها، آزمایش پاسخ، بررسی ابزارها و مدیریت حساب‌ها                              |
 | <span dir="ltr"><code>xcsync restore</code></span>   | بازگرداندن انتخاب مدل‌ها، تنظیمات اختصاصی و فاصلهٔ همگام‌سازی قبلی                         |
 | <span dir="ltr"><code>xcsync uninstall</code></span> | حذف حساب‌ها، افزونه، داده‌ها و فایل‌های نصب‌شدهٔ <span dir="ltr">xcsync</span>             |
 
-برای به‌روزرسانی، دستور نصب را دوباره اجرا کنید و بعد <span dir="ltr"><code>xcsync sync</code></span> را بزنید. هنگام حذف، برنامه از شما تأیید می‌گیرد. <span dir="ltr">OpenCode</span> و حساب‌های دیگر باقی می‌مانند.
+برای به‌روزرسانی، دستور نصب را دوباره اجرا کنید و بعد <span dir="ltr"><code>xcsync sync</code></span> را بزنید. هنگام حذف، برنامه از شما تأیید می‌گیرد. <span dir="ltr">OpenCode</span> و حساب‌های دیگر باقی می‌مانند. اگر مدل‌ها در <span dir="ltr">OpenCode</span> ناپدید یا قدیمی شدند، <span dir="ltr"><code>xcsync doctor</code></span> را اجرا کنید. این فرمان فایل اجرایی انتخاب‌شده، دسکتاپ یا مستقل بودن آن، مسیر تنظیمات، نسخهٔ افزونه، نسخهٔ سرویس و ثبت ارائه‌دهنده و مدل‌ها را بررسی می‌کند. برای خروجی قابل استفاده در اسکریپت، به فرمان‌های <span dir="ltr"><code>doctor</code></span>، <span dir="ltr"><code>status</code></span> یا <span dir="ltr"><code>sync</code></span> گزینهٔ <span dir="ltr"><code>--json</code></span> را اضافه کنید.
 
 </details>
 

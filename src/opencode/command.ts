@@ -5,6 +5,20 @@ import { Problem } from "../discovery";
 
 type Environment = Record<string, string | undefined>;
 
+export type OpenCodeCommandSource = "override" | "standalone" | "desktop";
+
+export type OpenCodeCommandCandidate = {
+  command: string[];
+  executable: string;
+  source: OpenCodeCommandSource;
+};
+
+export type OpenCodeCommandInspection = OpenCodeCommandCandidate & {
+  version?: string;
+  supported: boolean;
+  error?: string;
+};
+
 export function openCodeEnvironment(): Record<string, string> {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
@@ -140,61 +154,168 @@ export function desktopCliCandidates(
   return [];
 }
 
+export function resolveOpenCodeCandidates(
+  platform = process.platform,
+  env: Environment = process.env,
+  which: (name: string) => string | null = Bun.which,
+  fileExists: (path: string) => boolean = existsSync,
+  arch = process.arch,
+): OpenCodeCommandCandidate[] {
+  const candidates: OpenCodeCommandCandidate[] = [];
+  if (env.XCSYNC_OPENCODE_CLI) {
+    const selected = env.XCSYNC_OPENCODE_CLI;
+    const command =
+      platform === "win32" && /\.(?:cmd|bat)$/i.test(selected)
+        ? ["cmd.exe", "/d", "/c", selected]
+        : [selected];
+    return [{ command, executable: selected, source: "override" }];
+  } else if (platform === "win32") {
+    const executable = which("opencode.exe") ?? which("opencode");
+    if (executable)
+      candidates.push({
+        command: /\.(?:cmd|bat)$/i.test(executable)
+          ? ["cmd.exe", "/d", "/c", executable]
+          : [executable],
+        executable,
+        source: "standalone",
+      });
+  } else {
+    const executable = which("opencode");
+    if (executable)
+      candidates.push({
+        command: [executable],
+        executable,
+        source: "standalone",
+      });
+  }
+
+  for (const desktop of desktopCliCandidates(platform, env, arch))
+    if (fileExists(desktop))
+      candidates.push({
+        command: [desktop],
+        executable: desktop,
+        source: "desktop",
+      });
+  return candidates;
+}
+
 export function resolveOpenCodeCommand(
   platform = process.platform,
   env: Environment = process.env,
   which: (name: string) => string | null = Bun.which,
   fileExists: (path: string) => boolean = existsSync,
+  arch = process.arch,
 ) {
-  const commands: string[][] = [];
-  if (env.XCSYNC_OPENCODE_CLI) {
-    const selected = env.XCSYNC_OPENCODE_CLI;
-    return [
-      platform === "win32" && /\.(?:cmd|bat)$/i.test(selected)
-        ? ["cmd.exe", "/d", "/c", selected]
-        : [selected],
-    ];
-  } else if (platform === "win32") {
-    const executable = which("opencode.exe") ?? which("opencode");
-    if (executable)
-      commands.push(
-        /\.(?:cmd|bat)$/i.test(executable)
-          ? ["cmd.exe", "/d", "/c", executable]
-          : [executable],
-      );
-  } else {
-    const executable = which("opencode");
-    if (executable) commands.push([executable]);
-  }
-
-  for (const desktop of desktopCliCandidates(platform, env))
-    if (fileExists(desktop)) commands.push([desktop]);
-  return commands;
+  return resolveOpenCodeCandidates(platform, env, which, fileExists, arch).map(
+    (candidate) => candidate.command,
+  );
 }
 
-function isSupportedVersion(output: string) {
+export function parseOpenCodeVersion(output: string) {
   const match = output.match(/(?:^|\s)v?(\d+)\.(\d+)\.(\d+)/);
-  if (!match) return false;
+  if (!match) return;
   const major = Number(match[1]);
   const minor = Number(match[2]);
   const patch = Number(match[3]);
-  return major === 2 && (minor > 4 || (minor === 4 && patch >= 3));
+  return {
+    version: `${major}.${minor}.${patch}`,
+    supported: major === 2 && (minor > 4 || (minor === 4 && patch >= 3)),
+  };
 }
 
-export function openCodeCommand(env = openCodeEnvironment()) {
-  for (const command of resolveOpenCodeCommand(process.platform, env)) {
+function processError(
+  stdout: Uint8Array,
+  stderr: Uint8Array,
+  exitCode: number,
+) {
+  const output = (stderr.toString() || stdout.toString()).trim();
+  const detail = output.replace(/\s+/g, " ").slice(0, 240);
+  return detail || `exited with code ${exitCode}`;
+}
+
+export function inspectOpenCodeCandidates(
+  env = openCodeEnvironment(),
+  platform = process.platform,
+  arch = process.arch,
+): OpenCodeCommandInspection[] {
+  return resolveOpenCodeCandidates(
+    platform,
+    env,
+    Bun.which,
+    existsSync,
+    arch,
+  ).map((candidate): OpenCodeCommandInspection => {
     try {
-      const result = Bun.spawnSync([...command, "--version"], {
+      const result = Bun.spawnSync([...candidate.command, "--version"], {
         env,
         stdout: "pipe",
         stderr: "pipe",
       });
-      if (result.exitCode === 0 && isSupportedVersion(result.stdout.toString()))
-        return command;
-    } catch {
-      // A stale PATH entry should not prevent using an installed Desktop CLI.
+      const parsed = parseOpenCodeVersion(
+        result.stdout.toString() + "\n" + result.stderr.toString(),
+      );
+      if (!parsed)
+        return {
+          ...candidate,
+          source: candidate.source,
+          supported: false,
+          error: processError(result.stdout, result.stderr, result.exitCode),
+        };
+      return {
+        ...candidate,
+        source: candidate.source,
+        ...parsed,
+        ...(result.exitCode
+          ? {
+              supported: false,
+              error: processError(
+                result.stdout,
+                result.stderr,
+                result.exitCode,
+              ),
+            }
+          : {}),
+      };
+    } catch (error) {
+      return {
+        ...candidate,
+        source: candidate.source,
+        supported: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
     }
-  }
+  });
+}
+
+export function openCodeConfigDirectory(
+  command: string[],
+  env = openCodeEnvironment(),
+) {
+  const result = Bun.spawnSync([...command, "debug", "paths", "config"], {
+    env,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const directory = result.stdout.toString().trim();
+  if (result.exitCode === 0 && isAbsolutePath(directory)) return { directory };
+  return {
+    error: processError(result.stdout, result.stderr, result.exitCode),
+  };
+}
+
+function isAbsolutePath(value: string) {
+  return (
+    value.startsWith("/") ||
+    value.startsWith("\\\\") ||
+    /^[A-Za-z]:[\\/]/.test(value)
+  );
+}
+
+export function openCodeCommand(env = openCodeEnvironment()) {
+  const selected = inspectOpenCodeCandidates(env).find(
+    (candidate) => candidate.supported,
+  );
+  if (selected) return selected.command;
   throw new Problem(
     "Install OpenCode Desktop or the v2.4.3+ CLI first. See https://opencode.ai/docs/",
   );

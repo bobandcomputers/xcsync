@@ -14,6 +14,7 @@ import {
 import { uninstall } from "./opencode/uninstall";
 import { checkModel } from "./model-check";
 import { checkToolCalling } from "./tool-check";
+import { doctor as runDoctor, printDoctor } from "./doctor";
 import {
   describeModel,
   displayValue,
@@ -265,33 +266,100 @@ async function connect(root: string, all: Profile[], previous?: Profile) {
     `Saved ${visible(profile, ids).length} models. Select ${integrationID} in OpenCode with /models.`,
   );
 }
-async function sync(root: string, all: Profile[]) {
+type SyncResult = {
+  name: string;
+  enabled: number;
+  added: string[];
+  changed: string[];
+  missing: string[];
+  checked: number | null;
+  error: string | null;
+};
+
+async function sync(root: string, all: Profile[], json = false) {
   const accounts = await (await client()).credential.list();
   let failed = false;
+  const results: SyncResult[] = [];
   for (const p of all) {
     const old = cached(root, p);
     try {
       const models = await discoverModels(p.base, providerKey(p, accounts));
       const { ids } = models;
       saveCatalog(root, p, models);
-      console.log(`${p.name}  ${visible(p, ids).length} enabled`);
-      for (const id of ids) {
-        if (!old?.ids.includes(id)) console.log(`  + ${id}`);
-        else if (
+      const added = ids.filter((id) => !old?.ids.includes(id));
+      const changed = ids.filter(
+        (id) =>
+          old?.ids.includes(id) &&
           JSON.stringify(old.metadata[id]) !==
-          JSON.stringify(models.metadata[id])
-        )
+            JSON.stringify(models.metadata[id]),
+      );
+      const missing = (old?.ids ?? []).filter((id) => !ids.includes(id));
+      const result: SyncResult = {
+        name: p.name,
+        enabled: visible(p, ids).length,
+        added,
+        changed,
+        missing,
+        checked: cached(root, p)?.checked ?? null,
+        error: null,
+      };
+      results.push(result);
+      if (!json) console.log(`${p.name}  ${result.enabled} enabled`);
+      for (const id of ids) {
+        if (!json && added.includes(id)) console.log(`  + ${id}`);
+        else if (!json && changed.includes(id))
           console.log(`  ~ ${id} (metadata changed)`);
       }
-      for (const id of old?.ids ?? [])
-        if (!ids.includes(id)) console.log(`  - ${id}`);
+      if (!json) for (const id of missing) console.log(`  - ${id}`);
     } catch (e) {
       failed = true;
-      if (old) saveCatalog(root, p, old, failure(e));
-      console.error(`${p.name}  ${failure(e)}`);
+      const error = failure(e);
+      if (old) saveCatalog(root, p, old, error);
+      results.push({
+        name: p.name,
+        enabled: visible(p, old?.ids ?? []).length,
+        added: [],
+        changed: [],
+        missing: [],
+        checked: old?.checked ?? null,
+        error,
+      });
+      if (!json) console.error(`${p.name}  ${error}`);
     }
   }
+  if (json)
+    console.log(
+      JSON.stringify({ version, providers: results, ok: !failed }, null, 2),
+    );
   if (failed) process.exitCode = 1;
+}
+
+function statusReport(root: string, all: Profile[]) {
+  return {
+    version,
+    root,
+    providers: all.map((p) => {
+      const c = cached(root, p);
+      const checks = Object.values(toolChecks(root, p));
+      return {
+        name: p.name,
+        id: idFor(p.name),
+        enabled: visible(p, c?.ids ?? []).length,
+        cachedModels: c?.ids.length ?? 0,
+        refreshMinutes: p.minutes,
+        lastSync: c?.checked ?? null,
+        lastAttempt: c?.attempt ?? null,
+        error: c?.error ?? null,
+        toolChecks: {
+          passed: checks.filter((check) => check.status === "passed").length,
+          failed: checks.filter((check) => check.status === "failed").length,
+          untested: checks.filter((check) => check.status === "untested")
+            .length,
+        },
+      };
+    }),
+    ok: all.every((p) => !cached(root, p)?.error),
+  };
 }
 async function manage(root: string, all: Profile[]) {
   const p = await ask(
@@ -613,6 +681,8 @@ async function removeXcsync(root: string, entry: string, skipConfirm: boolean) {
 }
 async function main() {
   const command = process.argv[2];
+  const options = process.argv.slice(3);
+  const json = options.includes("--json");
   if (["--version", "-v"].includes(command ?? ""))
     return console.log(`xcsync ${version}`);
   if (
@@ -623,13 +693,26 @@ async function main() {
       "restore",
       "sync",
       "status",
+      "doctor",
       "uninstall",
     ].includes(command)
   ) {
     if (!["--help", "-h"].includes(command)) process.exitCode = 2;
     return console.log(
-      `xcsync ${version}\n\nRun xcsync for the wizard.\n  configure   Add a provider\n  providers   Inspect capabilities, test replies, verify tools and manage accounts\n  sync        Fetch model lists and metadata\n  status      Show sync time, tool checks and errors\n  restore     Restore previous selections, overrides and refresh intervals\n  uninstall   Remove xcsync, its keys, plugin and local data\n              Add --yes to skip the confirmation prompt`,
+      `xcsync ${version}\n\nRun xcsync for the wizard.\n  configure   Add a provider\n  providers   Inspect capabilities, test replies, verify tools and manage accounts\n  sync        Fetch model lists and metadata\n  status      Show sync time, tool checks and errors\n  doctor      Diagnose OpenCode, plugin, service and model state\n  restore     Restore previous selections, overrides and refresh intervals\n  uninstall   Remove xcsync, its keys, plugin and local data\n              Add --yes to skip the confirmation prompt\n\nAdd --json to doctor, status or sync for machine-readable output.`,
     );
+  }
+  const invalidOption = options.find(
+    (option) =>
+      option !== "--json" && !(command === "uninstall" && option === "--yes"),
+  );
+  if (invalidOption) {
+    process.exitCode = 2;
+    return console.log(`Unknown option: ${invalidOption}`);
+  }
+  if (json && !["doctor", "status", "sync"].includes(command ?? "")) {
+    process.exitCode = 2;
+    return console.log("Usage: xcsync doctor|status|sync --json");
   }
   const skipUninstallConfirm = process.argv[3] === "--yes";
   if (
@@ -640,6 +723,13 @@ async function main() {
     process.exitCode = 2;
     return console.log("Usage: xcsync uninstall [--yes]");
   }
+  if (command === "doctor") {
+    const report = await runDoctor();
+    if (json) console.log(JSON.stringify(report, null, 2));
+    else printDoctor(report);
+    if (!report.ok) process.exitCode = 1;
+    return;
+  }
   const { root, entry } = paths();
   if (command === "uninstall") {
     if (!skipUninstallConfirm && !process.stdin.isTTY)
@@ -648,23 +738,25 @@ async function main() {
   }
   const all = profiles(root);
   if (command === "status") {
-    if (!all.length) return console.log("No providers. Run xcsync configure.");
-    for (const p of all) {
-      const c = cached(root, p);
-      const checks = Object.values(toolChecks(root, p));
-      const verified = checks.filter(
-        (check) => check.status === "passed",
-      ).length;
-      const failedChecks = checks.filter(
-        (check) => check.status === "failed",
-      ).length;
-      const untested = checks.filter(
-        (check) => check.status === "untested",
-      ).length;
+    if (!all.length)
+      return json
+        ? console.log(
+            JSON.stringify({ version, root, providers: [], ok: true }, null, 2),
+          )
+        : console.log("No providers. Run xcsync configure.");
+    const report = statusReport(root, all);
+    if (json) {
+      console.log(JSON.stringify(report, null, 2));
+      if (!report.ok) process.exitCode = 1;
+      return;
+    }
+    for (const provider of report.providers) {
+      const checks = provider.toolChecks;
       console.log(
-        `${idFor(p.name)}  ${visible(p, c?.ids ?? []).length} enabled  ${p.minutes ? p.minutes + " min" : "manual"}  ${c?.checked ? new Date(c.checked).toLocaleString() : "never synced"}${checks.length ? `  tools ${verified} passed, ${failedChecks} failed, ${untested} untested` : ""}${c?.error ? "  " + c.error : ""}`,
+        `${provider.id}  ${provider.enabled} enabled  ${provider.refreshMinutes ? provider.refreshMinutes + " min" : "manual"}  ${provider.lastSync ? new Date(provider.lastSync).toLocaleString() : "never synced"}${checks.passed + checks.failed + checks.untested ? `  tools ${checks.passed} passed, ${checks.failed} failed, ${checks.untested} untested` : ""}${provider.error ? "  " + provider.error : ""}`,
       );
     }
+    if (!report.ok) process.exitCode = 1;
     return;
   }
   if (command !== "sync" && !process.stdin.isTTY)
@@ -691,7 +783,7 @@ async function main() {
   if (!all.length) throw new Problem("Run xcsync configure first.");
   if (action === "sync") {
     apply(all, false);
-    return sync(root, all);
+    return sync(root, all, json);
   }
   if (action === "providers") {
     apply(all, false);
