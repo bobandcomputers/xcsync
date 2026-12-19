@@ -48,11 +48,6 @@ jobs:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       - run: bun run check
-      - run: bun test
-      - uses: actions/download-artifact@v8
-        with:
-          name: bundle
-          path: dist
       - name: Install OpenCode 2.4.3 for integration tests
         shell: pwsh
         env:
@@ -74,6 +69,11 @@ jobs:
             tar -xzf $archive -C opencode-bin
           }
           (Resolve-Path opencode-bin).Path >> $env:GITHUB_PATH
+      - run: bun test
+      - uses: actions/download-artifact@v8
+        with:
+          name: bundle
+          path: dist
       - name: Verify release version, installation, updates and model sync
         run: bun scripts/verify.ts ${{ matrix.target }}
       - name: Verify npm OpenCode installation on Windows
