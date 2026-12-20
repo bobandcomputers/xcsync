@@ -2,6 +2,7 @@ import * as ui from "@clack/prompts";
 import { join } from "node:path";
 import { rmSync } from "node:fs";
 import { version } from "../package.json";
+import { mapLimit } from "./concurrency";
 import { discoverModels, endpoint, Problem, type Inventory } from "./discovery";
 import {
   apply,
@@ -45,6 +46,7 @@ import {
   saveToolCheck,
   toolCheckFile,
   toolChecks,
+  validModelPattern,
   type Profile,
 } from "./state";
 
@@ -97,15 +99,54 @@ const failure = (e: unknown) =>
   e instanceof Problem
     ? e.message
     : "Could not complete xcsync. Check OpenCode service status and directory permissions.";
-async function selectModels({ ids, metadata }: Inventory, profile?: Profile) {
-  if (
-    (await choose(`${ids.length} models listed`, {
-      all: "All available models, including future additions",
-      some: "Choose models by name",
-    })) === "all"
-  )
-    return null;
-  return pickModels(ids, profile?.picks ?? [], (id) => {
+type ModelSelection = Pick<Profile, "picks" | "modelRules">;
+
+function modelPatterns(raw: string) {
+  return [
+    ...new Set(raw.split(",").map((pattern) => pattern.trim()).filter(Boolean)),
+  ];
+}
+
+async function askModelPatterns(message: string, current: string[] = []) {
+  const raw = await ask(
+    ui.text({
+      message,
+      placeholder: "claude-*, anthropic/claude-*",
+      initialValue: current.join(", "),
+      validate: (value) =>
+        modelPatterns(value ?? "").some((pattern) => !validModelPattern(pattern))
+          ? "Use comma-separated model patterns. * matches any characters."
+          : undefined,
+    }),
+  );
+  return modelPatterns(raw);
+}
+
+async function selectModels(
+  { ids, metadata }: Inventory,
+  profile?: Profile,
+): Promise<ModelSelection> {
+  const mode = await choose(`${ids.length} models listed`, {
+    all: "All available models, including future additions",
+    some: "Choose models by name",
+    rules: "Filter models by ID patterns",
+  });
+  if (mode === "all") return { picks: null, modelRules: undefined };
+  if (mode === "rules") {
+    const current = profile?.modelRules;
+    const include = await askModelPatterns(
+      "Include patterns (blank includes all models)",
+      current?.include,
+    );
+    const exclude = await askModelPatterns(
+      "Exclude patterns (these always win)",
+      current?.exclude,
+    );
+    const modelRules =
+      include.length || exclude.length ? { include, exclude } : undefined;
+    return { picks: null, modelRules };
+  }
+  const picks = await pickModels(ids, profile?.picks ?? [], (id) => {
     const user = profile?.overrides?.[id];
     const provider = metadata[id];
     return (
@@ -116,6 +157,7 @@ async function selectModels({ ids, metadata }: Inventory, profile?: Profile) {
       inferType(id)
     );
   });
+  return { picks, modelRules: undefined };
 }
 function pickModels(
   ids: string[],
@@ -207,7 +249,9 @@ async function connect(root: string, all: Profile[], previous?: Profile) {
       chat: "Chat Completions",
       responses: "Responses API",
     })) as Profile["protocol"]);
-  const picks = previous ? previous.picks : await selectModels(models);
+  const selection: ModelSelection = previous
+    ? { picks: previous.picks, modelRules: previous.modelRules }
+    : await selectModels(models);
   const minutes = previous?.minutes ?? (await interval());
   const integrationID = idFor(name);
   if (
@@ -243,7 +287,7 @@ async function connect(root: string, all: Profile[], previous?: Profile) {
     name,
     credential: cred.id,
     minutes,
-    picks,
+    ...selection,
     protocol,
   };
   try {
@@ -273,14 +317,13 @@ type SyncResult = {
   changed: string[];
   missing: string[];
   checked: number | null;
+  staleCatalog: boolean;
   error: string | null;
 };
 
 async function sync(root: string, all: Profile[], json = false) {
   const accounts = await (await client()).credential.list();
-  let failed = false;
-  const results: SyncResult[] = [];
-  for (const p of all) {
+  const results = await mapLimit(all, 3, async (p): Promise<SyncResult> => {
     const old = cached(root, p);
     try {
       const models = await discoverModels(p.base, providerKey(p, accounts));
@@ -301,32 +344,38 @@ async function sync(root: string, all: Profile[], json = false) {
         changed,
         missing,
         checked: cached(root, p)?.checked ?? null,
+        staleCatalog: false,
         error: null,
       };
-      results.push(result);
-      if (!json) console.log(`${p.name}  ${result.enabled} enabled`);
-      for (const id of ids) {
-        if (!json && added.includes(id)) console.log(`  + ${id}`);
-        else if (!json && changed.includes(id))
-          console.log(`  ~ ${id} (metadata changed)`);
-      }
-      if (!json) for (const id of missing) console.log(`  - ${id}`);
+      return result;
     } catch (e) {
-      failed = true;
       const error = failure(e);
       if (old) saveCatalog(root, p, old, error);
-      results.push({
+      return {
         name: p.name,
         enabled: visible(p, old?.ids ?? []).length,
         added: [],
         changed: [],
         missing: [],
         checked: old?.checked ?? null,
+        staleCatalog: Boolean(old),
         error,
-      });
-      if (!json) console.error(`${p.name}  ${error}`);
+      };
     }
+  });
+  if (!json)
+    for (const result of results) {
+      if (result.error) {
+        console.error(`${result.name}  ${result.error}`);
+        continue;
+      }
+      console.log(`${result.name}  ${result.enabled} enabled`);
+      for (const id of result.added) console.log(`  + ${id}`);
+      for (const id of result.changed)
+        console.log(`  ~ ${id} (metadata changed)`);
+      for (const id of result.missing) console.log(`  - ${id}`);
   }
+  const failed = results.some((result) => result.error !== null);
   if (json)
     console.log(
       JSON.stringify({ version, providers: results, ok: !failed }, null, 2),
@@ -346,6 +395,7 @@ function statusReport(root: string, all: Profile[]) {
         id: idFor(p.name),
         enabled: visible(p, c?.ids ?? []).length,
         cachedModels: c?.ids.length ?? 0,
+        staleCatalog: Boolean(c?.error),
         refreshMinutes: p.minutes,
         lastSync: c?.checked ?? null,
         lastAttempt: c?.attempt ?? null,
@@ -353,6 +403,7 @@ function statusReport(root: string, all: Profile[]) {
         toolChecks: {
           passed: checks.filter((check) => check.status === "passed").length,
           failed: checks.filter((check) => check.status === "failed").length,
+          stale: checks.filter((check) => check.stale).length,
           untested: checks.filter((check) => check.status === "untested")
             .length,
         },
@@ -412,7 +463,9 @@ async function manage(root: string, all: Profile[]) {
     if (action === "models") {
       const models = cached(root, p);
       if (!models) throw new Problem("Run xcsync sync first.");
-      p.picks = await selectModels(models, p);
+      const selection = await selectModels(models, p);
+      p.picks = selection.picks;
+      p.modelRules = selection.modelRules;
     } else p.minutes = await interval();
     apply(all);
   }
@@ -499,6 +552,7 @@ async function inspectModel(
   edit: boolean,
 ) {
   const models = await loadDetails(root, p);
+  const enabled = new Set(visible(p, Object.keys(models)));
   const id = await ask(
     ui.autocomplete({
       message: "Search models by name",
@@ -507,7 +561,7 @@ async function inspectModel(
         label: value,
         hint: [
           model.values.type,
-          p.picks && !p.picks.includes(value) && "disabled",
+          !enabled.has(value) && "disabled",
           p.overrides?.[value] && "overridden",
         ]
           .filter(Boolean)
@@ -753,7 +807,7 @@ async function main() {
     for (const provider of report.providers) {
       const checks = provider.toolChecks;
       console.log(
-        `${provider.id}  ${provider.enabled} enabled  ${provider.refreshMinutes ? provider.refreshMinutes + " min" : "manual"}  ${provider.lastSync ? new Date(provider.lastSync).toLocaleString() : "never synced"}${checks.passed + checks.failed + checks.untested ? `  tools ${checks.passed} passed, ${checks.failed} failed, ${checks.untested} untested` : ""}${provider.error ? "  " + provider.error : ""}`,
+        `${provider.id}  ${provider.enabled} enabled  ${provider.refreshMinutes ? provider.refreshMinutes + " min" : "manual"}  ${provider.lastSync ? new Date(provider.lastSync).toLocaleString() : "never synced"}${checks.passed + checks.failed + checks.stale + checks.untested ? `  tools ${checks.passed} passed, ${checks.failed} failed, ${checks.stale} stale, ${checks.untested} untested` : ""}${provider.error ? "  stale catalog  " + provider.error : ""}`,
       );
     }
     if (!report.ok) process.exitCode = 1;
@@ -797,6 +851,7 @@ async function main() {
           ...p,
           minutes: before.minutes,
           picks: before.picks,
+          modelRules: before.modelRules,
           overrides: before.overrides,
         }
       : p;

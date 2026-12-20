@@ -1,6 +1,7 @@
 import { Provider, Plugin, Rpc } from "@opencode/plugin";
 import { Problem } from "../discovery";
-import { cached, idFor, profiles, toolChecks } from "../state";
+import { mapLimit } from "../concurrency";
+import { cached, idFor, profiles, toolChecks, visible } from "../state";
 import { indexCatalog, resolveModel, type ModelDetails } from "./model";
 import { refresh } from "./refresh";
 
@@ -52,7 +53,7 @@ export default Plugin.define({
       for (const { p, ids, metadata, checks } of list) {
         const id = Provider.ID.make(idFor(p.name));
         if (editor.get(id)) continue;
-        const picks = p.picks && new Set(p.picks);
+        const enabled = new Set(visible(p, ids));
         const models: Record<string, ModelDetails> = Object.create(null);
         editor.add({
           info: {
@@ -74,7 +75,7 @@ export default Plugin.define({
               checks[raw],
             );
             models[raw] = model.details;
-            return { ...model.info, enabled: !picks || picks.has(raw) };
+            return { ...model.info, enabled: enabled.has(raw) };
           }),
         });
         details.set(id, models);
@@ -109,8 +110,8 @@ export default Plugin.define({
           await ctx.provider.reload();
           last = fingerprint;
         }
-        for (const { p } of list) {
-          await refresh(
+        await mapLimit(list, 3, ({ p }) =>
+          refresh(
             root,
             p,
             async () => {
@@ -128,8 +129,8 @@ export default Plugin.define({
               return auth.key;
             },
             () => stopped,
-          );
-        }
+          ),
+        );
       } finally {
         busy = false;
       }

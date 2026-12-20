@@ -127,7 +127,8 @@ export function resolveModel(
   if (alias) apply(catalogFields(alias), "alias");
   if (exact) apply(catalogFields(exact), "exact");
   apply(provider, "provider");
-  if (verification?.status === "passed") apply({ tools: true }, "verified");
+  if (verification?.status === "passed" && !verification.stale)
+    apply({ tools: true }, "verified");
   apply(overrides, "override");
 
   const kind = values.type!;

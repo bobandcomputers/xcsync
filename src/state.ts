@@ -22,8 +22,14 @@ export type Profile = {
   credential: string;
   minutes: number;
   picks: string[] | null;
+  modelRules?: ModelRules;
   protocol: "chat" | "responses";
   overrides?: Record<string, Metadata>;
+};
+
+export type ModelRules = {
+  include: string[];
+  exclude: string[];
 };
 
 export type ToolCheck = {
@@ -33,6 +39,12 @@ export type ToolCheck = {
   toolCall: boolean;
   roundTrip: boolean;
   error?: string;
+  connection?: {
+    base: string;
+    credential: string;
+    protocol: Profile["protocol"];
+  };
+  stale?: boolean;
 };
 
 export function setOverride<K extends keyof Metadata>(
@@ -56,7 +68,35 @@ export type Catalog = Inventory & {
   attempt: number;
 };
 export const idFor = (name: string) => "xcsync-" + name;
+export function validModelPattern(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 512 &&
+    value === value.trim() &&
+    validID(value.replaceAll("*", "x"))
+  );
+}
+function compileModelPattern(pattern: string) {
+  const source = pattern
+    .split("*")
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join(".*");
+  const match = new RegExp(`^${source}$`);
+  return (id: string) =>
+    match.test(id) ||
+    (!pattern.includes("/") && match.test(id.slice(id.lastIndexOf("/") + 1)));
+}
 export function visible(profile: Profile, ids: string[]) {
+  if (profile.modelRules) {
+    const include = profile.modelRules.include.map(compileModelPattern);
+    const exclude = profile.modelRules.exclude.map(compileModelPattern);
+    return ids.filter(
+      (id) =>
+        (!include.length || include.some((matches) => matches(id))) &&
+        !exclude.some((matches) => matches(id)),
+    );
+  }
   const picks = profile.picks;
   return picks ? ids.filter((id) => picks.includes(id)) : ids;
 }
@@ -85,6 +125,22 @@ export function profiles(root: string, file = "profiles.json"): Profile[] {
       )
         throw Error();
       if (p.picks !== null) inventory(p.picks);
+      if (p.modelRules !== undefined) {
+        const rules = record(p.modelRules);
+        if (
+          !Array.isArray(rules.include) ||
+          !rules.include.every(validModelPattern) ||
+          !Array.isArray(rules.exclude) ||
+          !rules.exclude.every(validModelPattern)
+        )
+          throw Error();
+        p.modelRules = {
+          include: [...new Set(rules.include)],
+          exclude: [...new Set(rules.exclude)],
+        };
+        if (!p.modelRules.include.length && !p.modelRules.exclude.length)
+          delete p.modelRules;
+      }
       if (p.overrides !== undefined) {
         const saved = record(p.overrides);
         const overrides: Record<string, Metadata> = Object.create(null);
@@ -151,6 +207,7 @@ export function toolCheckFile(root: string, p: Profile) {
 
 function validToolCheck(value: unknown): value is ToolCheck {
   const check = record(value);
+  const connection = record(check.connection);
   return (
     (check.status === "untested" ||
       check.status === "passed" ||
@@ -163,7 +220,12 @@ function validToolCheck(value: unknown): value is ToolCheck {
     check.elapsed >= 0 &&
     typeof check.toolCall === "boolean" &&
     typeof check.roundTrip === "boolean" &&
-    (check.error === undefined || typeof check.error === "string")
+    (check.error === undefined || typeof check.error === "string") &&
+    (check.stale === undefined || typeof check.stale === "boolean") &&
+    (check.connection === undefined ||
+      (typeof connection.base === "string" &&
+        typeof connection.credential === "string" &&
+        ["chat", "responses"].includes(String(connection.protocol))))
   );
 }
 
@@ -176,8 +238,19 @@ export function toolChecks(
       JSON.parse(readFileSync(toolCheckFile(root, p), "utf8")),
     );
     const checks: Record<string, ToolCheck> = Object.create(null);
-    for (const [id, value] of Object.entries(saved))
-      if (validID(id) && validToolCheck(value)) checks[id] = value;
+    for (const [id, value] of Object.entries(saved)) {
+      if (!validID(id) || !validToolCheck(value)) continue;
+      const sameConnection =
+        value.connection?.base === p.base &&
+        value.connection.credential === p.credential &&
+        value.connection.protocol === p.protocol;
+      checks[id] = {
+        ...value,
+        stale:
+          value.status !== "untested" &&
+          (!value.connection || !sameConnection),
+      };
+    }
     return checks;
   } catch {
     return Object.create(null);
@@ -193,7 +266,15 @@ export function saveToolCheck(
   if (!validID(id) || !validToolCheck(check))
     throw new Problem("Invalid tool check.");
   const checks = toolChecks(root, p);
-  checks[id] = check;
+  checks[id] = {
+    ...check,
+    connection: {
+      base: p.base,
+      credential: p.credential,
+      protocol: p.protocol,
+    },
+    stale: false,
+  };
   write(toolCheckFile(root, p), JSON.stringify(checks, null, 2));
 }
 

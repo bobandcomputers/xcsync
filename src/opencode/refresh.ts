@@ -12,7 +12,7 @@ export async function refresh(
     return;
   const current = () => !stopped() && cached(root, p)?.attempt === old?.attempt;
   try {
-    const models = await discoverModels(p.base, await getKey());
+    const models = await discoverModels(p.base, await getKey(), stopped);
     if (current()) saveCatalog(root, p, models);
   } catch (e) {
     if (old && current())

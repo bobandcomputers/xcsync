@@ -2,6 +2,29 @@ import { metadata, type Metadata } from "./metadata";
 
 export class Problem extends Error {}
 
+class RetryableProblem extends Problem {
+  constructor(
+    message: string,
+    readonly retryAfterMs?: number,
+  ) {
+    super(message);
+  }
+}
+
+const retryDelays = [250, 750] as const;
+const maxRetryAfterMs = 10_000;
+
+function retryAfterMilliseconds(value: string | null) {
+  const header = value?.trim();
+  if (!header) return undefined;
+  const seconds = Number(header);
+  const retryAt = Number.isFinite(seconds)
+    ? Date.now() + seconds * 1000
+    : Date.parse(header);
+  if (!Number.isFinite(retryAt)) return undefined;
+  return Math.max(0, retryAt - Date.now());
+}
+
 export function endpoint(input: string) {
   const url = URL.parse(input.trim());
   if (
@@ -69,7 +92,7 @@ export function inventory(body: unknown): string[] {
   );
 }
 
-export async function discoverModels(base: string, key: string) {
+async function discoverModelsOnce(base: string, key: string) {
   const url = endpoint(base) + "/models";
   if (!key || /[^!-~]/.test(key))
     throw new Problem("Enter a valid API key without spaces.");
@@ -81,22 +104,27 @@ export async function discoverModels(base: string, key: string) {
       signal: AbortSignal.timeout(15000),
     });
   } catch {
-    throw new Problem(
+    throw new RetryableProblem(
       "Could not reach /models. Check your connection and the base URL.",
     );
   }
   if (!response.ok) {
     const code = response.status;
-    throw new Problem(
+    const message =
       `HTTP ${code}. ` +
-        ([401, 403].includes(code)
-          ? "Check the API key and its permissions."
-          : code === 429
-            ? "Rate limited. Try later."
-            : code < 400
-              ? "Use the final URL. Redirects are blocked."
-              : "Check the API base URL and provider status."),
-    );
+      ([401, 403].includes(code)
+        ? "Check the API key and its permissions."
+        : code === 429
+          ? "Rate limited. Try later."
+          : code < 400
+            ? "Use the final URL. Redirects are blocked."
+            : "Check the API base URL and provider status.");
+    if ([408, 425, 429].includes(code) || code >= 500)
+      throw new RetryableProblem(
+        message,
+        retryAfterMilliseconds(response.headers.get("retry-after")),
+      );
+    throw new Problem(message);
   }
   let body: unknown;
   try {
@@ -105,6 +133,31 @@ export async function discoverModels(base: string, key: string) {
     throw new Problem("Expected JSON from /models.");
   }
   return modelInventory(body);
+}
+
+export async function discoverModels(
+  base: string,
+  key: string,
+  stopped = () => false,
+) {
+  let retries = 0;
+  while (true) {
+    try {
+      return await discoverModelsOnce(base, key);
+    } catch (error) {
+      if (!(error instanceof RetryableProblem) || stopped()) throw error;
+      if (retries >= retryDelays.length)
+        throw new Problem(`${error.message} Failed after 3 attempts.`);
+      const delay = error.retryAfterMs ?? retryDelays[retries]!;
+      if (delay > maxRetryAfterMs)
+        throw new Problem(
+          `${error.message} Retry-After exceeds this refresh window; the next sync will try again.`,
+        );
+      await Bun.sleep(delay);
+      retries++;
+      if (stopped()) throw error;
+    }
+  }
 }
 
 export async function discover(base: string, key: string) {

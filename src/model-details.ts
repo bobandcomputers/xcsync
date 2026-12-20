@@ -72,14 +72,16 @@ export function describeModel({
     if (Object.values(sources).includes(kind))
       lines.push(`OpenCode ${kind} match: ${matches[kind]}`);
   }
-  if (verification)
+  if (!verification || verification.status === "untested")
+    lines.push("Tool test: untested");
+  else {
+    const result = `${verification.toolCall ? "call received" : "no call"}, ${verification.roundTrip ? "round trip completed" : "no round trip"}`;
+    const checked = new Date(verification.checked).toLocaleString();
     lines.push(
-      `Tool test: ${verification.status}${
-        verification.status === "untested"
-          ? ""
-          : ` (${verification.toolCall ? "call received" : "no call"}, ${verification.roundTrip ? "round trip completed" : "no round trip"})`
-      }`,
+      verification.stale
+        ? `Tool test: needs re-verification (last result ${verification.status}: ${result}; checked ${checked})`
+        : `Tool test: ${verification.status} (${result}; checked ${checked})`,
     );
-  else lines.push("Tool test: untested");
+  }
   return lines.join("\n");
 }

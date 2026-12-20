@@ -419,7 +419,7 @@ try {
   assert.match(await run([...cli, "status"], 1), /503/);
   await checkModels(["org/second"], 16384);
   assert.equal(cached(root, profile)?.metadata["org/second"]?.context, 16384);
-  assert.equal(requests, windows ? 4 : 5);
+  assert.equal(requests, windows ? 6 : 7);
   assert.deepEqual(generations, ["org/hidden", "first"]);
   if (windows) {
     originalUserPath = await powershell(

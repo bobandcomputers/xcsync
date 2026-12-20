@@ -1,5 +1,11 @@
 import { dirname, join } from "node:path";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { idFor, write, type Profile, type ToolCheck } from "./state";
 import { openCodeEnvironment } from "./opencode/command";
 import { paths } from "./opencode";
@@ -54,8 +60,10 @@ async function runOpenCode(
   command: string[],
   env: Record<string, string>,
   args: string[],
+  cwd: string,
 ) {
   const proc = Bun.spawn([...command, ...args], {
+    cwd,
     env,
     stdout: "pipe",
     stderr: "pipe",
@@ -94,35 +102,63 @@ export async function checkToolCalling(
   const checked = Date.now();
   let plugin: string | undefined;
   let marker: string | undefined;
+  let workspace: string | undefined;
   try {
     const { root, entry, command } = paths(environment);
     const token = crypto.randomUUID().replaceAll("-", "");
     const toolName = `xcsync_probe_${token.slice(0, 12)}`;
-    const probeToken = `probe-${token.slice(0, 12)}`;
+    const probeToken = "probe";
+    const agentID = "build";
+    const permission = `xcsync_probe_${token.slice(0, 12)}`;
     const directory = join(root, "tool-check");
     marker = join(directory, `${token}.json`);
+    workspace = join(directory, `workspace-${token}`);
     plugin = join(dirname(dirname(entry)), `xcsync-probe-${token}.js`);
     mkdirSync(directory, { recursive: true, mode: 0o700 });
+    mkdirSync(workspace, { recursive: true, mode: 0o700 });
     write(
       plugin,
       `import { writeFileSync } from "node:fs";
 export default {
   id: "xcsync-probe-${token}",
   async setup(ctx) {
-    await ctx.tool.transform((editor) => editor.add({
-      name: ${JSON.stringify(toolName)},
-      description: "Return the fixed xcsync compatibility probe value.",
-      input: {
-        type: "object",
-        properties: { token: { type: "string" } },
-        required: ["token"],
-        additionalProperties: false,
-      },
-      execute: async (input) => {
-        writeFileSync(${JSON.stringify(marker)}, JSON.stringify(input));
-        return { content: "probe accepted" };
-      },
+    await ctx.agent.transform((editor) => editor.update(${JSON.stringify(agentID)}, (agent) => {
+      agent.name = "xcsync tool probe";
+      agent.description = "Runs one isolated xcsync compatibility probe.";
+      agent.mode = "primary";
+      agent.system = "Use only the xcsync probe tool exactly once. Do not use or describe any other tool.";
+      agent.permissions = [
+        { action: "*", resource: "*", effect: "deny" },
+        { action: ${JSON.stringify(permission)}, resource: "*", effect: "allow" },
+      ];
     }));
+    let calls = 0;
+    await ctx.tool.transform((editor) => {
+      for (const tool of editor.list()) editor.remove(tool.id);
+      editor.add({
+        name: ${JSON.stringify(toolName)},
+        description: "Return the fixed xcsync compatibility probe value.",
+        options: { permission: ${JSON.stringify(permission)} },
+        input: {
+          type: "object",
+          properties: { token: { type: "string" } },
+          required: ["token"],
+          additionalProperties: false,
+        },
+        execute: async (input, context) => {
+          await ctx.permission.assert({
+            sessionID: context.sessionID,
+            agent: context.agent,
+            action: ${JSON.stringify(permission)},
+            resources: [${JSON.stringify(toolName)}],
+            source: { type: "tool", messageID: context.messageID, id: context.id },
+          });
+          calls++;
+          writeFileSync(${JSON.stringify(marker)}, JSON.stringify({ input, calls }));
+          return { content: "probe accepted" };
+        },
+      });
+    });
   },
 };
 `,
@@ -132,18 +168,33 @@ export default {
       `After the tool result arrives, reply with exactly xcsync_probe_complete.`,
       "Do not answer before calling the tool.",
     ].join(" ");
-    const result = await runOpenCode(command, environment, [
-      "run",
-      "--standalone",
-      "--archived",
-      "--model",
-      `${idFor(p.name)}/${id}`,
-      "--format",
-      "json",
-      "--auto",
-      prompt,
-    ]);
-    const toolCall = existsSync(marker);
+    const result = await runOpenCode(
+      command,
+      environment,
+      [
+        "run",
+        "--standalone",
+        "--archived",
+        "--model",
+        `${idFor(p.name)}/${id}`,
+        "--agent",
+        agentID,
+        "--format",
+        "json",
+        "--auto",
+        prompt,
+      ],
+      workspace,
+    );
+    let probe: { input?: { token?: string }; calls?: number } | undefined;
+    if (existsSync(marker)) {
+      try {
+        probe = JSON.parse(readFileSync(marker, "utf8")) as typeof probe;
+      } catch {
+        probe = undefined;
+      }
+    }
+    const toolCall = probe?.calls === 1 && probe.input?.token === probeToken;
     const roundTrip =
       toolCall && outputContains(result.stdout, "xcsync_probe_complete");
     const passed = result.code === 0 && toolCall && roundTrip;
@@ -174,5 +225,6 @@ export default {
   } finally {
     if (plugin) rmSync(plugin, { force: true });
     if (marker) rmSync(marker, { force: true });
+    if (workspace) rmSync(workspace, { recursive: true, force: true });
   }
 }

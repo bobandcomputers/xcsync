@@ -35,10 +35,12 @@ export type DoctorProvider = {
   enabledModels: number;
   lastSync: number | null;
   lastAttempt: number | null;
+  staleCatalog: boolean;
   syncError: string | null;
   toolChecks: {
     passed: number;
     failed: number;
+    stale: number;
     untested: number;
   };
   registration: "registered" | "missing" | "mismatch" | "unknown";
@@ -420,12 +422,14 @@ export async function doctor(): Promise<DoctorReport> {
       enabledModels: visible(p, savedModels).length,
       lastSync: catalog?.checked || null,
       lastAttempt: catalog?.attempt || null,
+      staleCatalog: Boolean(catalog?.error),
       syncError: catalog?.error ?? null,
       toolChecks: {
         passed: checksForProvider.filter((check) => check.status === "passed")
           .length,
         failed: checksForProvider.filter((check) => check.status === "failed")
           .length,
+        stale: checksForProvider.filter((check) => check.stale).length,
         untested: checksForProvider.filter(
           (check) => check.status === "untested",
         ).length,

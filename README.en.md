@@ -32,7 +32,7 @@ xcsync configure
 
 1. Select **OpenCode** and give the account a short name like `work`.
 2. Choose a previously used API base URL or enter a new one. Check the address, then paste your API key. xcsync remembers URLs for the next setup.
-3. Choose the request format your provider supports, pick your models and refresh schedule, then save.
+3. Choose the request format your provider supports, pick your models or filter them with ID patterns, and choose a refresh schedule.
 4. **In OpenCode**, type `/models` and choose a model under your account name.
 
 If your models are missing, wait a few seconds and type `/reload` in OpenCode.
@@ -44,7 +44,9 @@ Run `xcsync providers`, choose an account and search for a model by name under e
 - **Inspect model details** shows the model type, tool calling, input and output formats, temperature, reasoning efforts, structured output, token limits, family, release date and prices. Each value includes its source. `unknown` means xcsync has no value for that field.
 - **Override model capabilities** lets you change one field for that model on that account. For example, if a model rejects tools, choose **Tool calling** and **No**. To undo the change, select that field again and choose **Automatic detection**. Other settings stay in place.
 
-OpenCode picks up edits within a few seconds. Syncing, changing your model selection or replacing the API key preserves overrides. To upgrade to v0.5.0, rerun the installer. Starting `xcsync providers` or running `xcsync sync` updates the plugin. Existing profiles and ID-only caches still work.
+When choosing models, **Filter models by ID patterns** lets you include future models automatically. Enter comma-separated patterns such as `claude-*`, then add exclusions such as `*-preview`. A model must match an include pattern when one is present, and an exclude pattern always removes it. Patterns without `/` also match the model name after the provider prefix, so `claude-*` matches `anthropic/claude-sonnet`.
+
+OpenCode picks up edits within a few seconds. Syncing, changing your model selection or replacing the API key preserves overrides. To upgrade to v0.6.0, rerun the installer. Starting `xcsync providers` or running `xcsync sync` updates the plugin. Existing profiles and ID-only caches still work.
 
 <details>
 <summary>Test model replies</summary>
@@ -60,7 +62,7 @@ Once you confirm, OpenCode uses your account with that provider to ask each mode
 
 Run `xcsync providers`, select a provider and choose **Verify tool calling**. xcsync runs one harmless probe tool call and one follow-up request for each selected text chat model through the resolved OpenCode CLI. A pass means OpenCode received the tool call, returned the fixed probe result, and received a final model response after that result. Provider charges may apply.
 
-The check uses a temporary probe plugin and archives the verification session. It does not expose the probe tool after the check finishes. Results are saved per provider and model, and a successful verification takes precedence over unverified tool metadata until the next check.
+The check runs in a temporary workspace with a temporary agent that denies other permissioned actions and allows only the probe. It archives the verification session and removes the probe plugin when finished. Results are saved per provider and model with the API base URL, OpenCode account ID and request protocol used for the check. Replacing that connection marks the result as needing re-verification. Older saved results without connection details are also marked stale. Model inspection shows the check time, and stale results do not enable tool support.
 
 </details>
 
@@ -72,7 +74,7 @@ The check uses a temporary probe plugin and archives the verification session. I
 | `xcsync`           | Opens the wizard                                                          |
 | `xcsync configure` | Connects another provider                                                 |
 | `xcsync sync`      | Reports added (`+`), missing (`-`) and metadata-only (`~`) changes        |
-| `xcsync status`    | Shows enabled counts, sync time, tool checks and errors                   |
+| `xcsync status`    | Shows enabled counts, sync time, stale catalogs, tool checks and errors  |
 | `xcsync doctor`    | Diagnoses OpenCode executable, config, plugin, service and model state   |
 | `xcsync providers` | Inspects capabilities, tests replies, verifies tools and manages accounts |
 | `xcsync restore`   | Restores the previous selections, overrides and refresh intervals         |
@@ -89,7 +91,7 @@ Run `xcsync doctor` when OpenCode shows a missing or stale model. It reports whi
 
 Windows and Linux (glibc) support x64 and ARM64. xcsync can use the CLI bundled with the Windows installer and Linux Desktop packages, or the mounted Linux AppImage. Keep the AppImage running while using xcsync. A separate CLI installation is not needed with these Desktop installs. A standalone CLI installed directly or through npm also works. Remove any old `xcsync.exe` before installing on Windows.
 
-While the OpenCode plugin is loaded, it refreshes every 5, 15, 30 or 60 minutes. You can exit xcsync after setup. Manual mode fetches the list during setup, after a key replacement, or when you run `xcsync sync`. A failed sync returns a nonzero exit code.
+While the OpenCode plugin is loaded, it refreshes every 5, 15, 30 or 60 minutes. You can exit xcsync after setup. Manual mode fetches the list during setup, after a key replacement, or when you run `xcsync sync`. Sync checks up to three providers at a time. Network errors and HTTP 408, 425, 429 and 5xx responses get up to three attempts; `Retry-After` is honored for waits of up to 10 seconds. Longer waits are left for the next scheduled sync. A failed sync returns a nonzero exit code and marks the last successful catalog as stale.
 
 Discovery sends a bearer-authenticated `GET` to the base URL plus `/models`. It expects a complete list such as `{"data":[{"id":"org/model"}]}`. Sync and automatic refresh only fetch the list. **Test model replies** uses OpenCode’s stateless `experimental.generate.text` API with the provider’s configured request format. **Verify tool calling** runs the resolved OpenCode CLI with a temporary probe plugin, so it exercises the same provider adapter used by Desktop and the standalone CLI. The saved result is shown by inspection immediately; OpenCode may still need `/reload` before its live model metadata changes.
 
@@ -103,7 +105,7 @@ The `inferred` label marks a classification or setting derived from the model na
 
 OpenCode receives tool support, modalities, temperature, limits, family, release time and compatible reasoning variants. Inspection also shows reasoning and structured output when reported. Prices use USD per million tokens. The plugin converts per-token `pricing.prompt` and `pricing.completion` and registers costs only when it has both input and output prices. It does not borrow prices from another provider. `xcsync doctor` compares the saved catalog with the provider and model registrations exposed by the running OpenCode service.
 
-If the endpoint times out, returns an error, or sends an empty or invalid list, xcsync keeps the last successful list. Check `xcsync status` for details. For HTTP 401 or 403, check account permissions or replace the key. For HTTP 404, check whether the URL needs `/v1`. Use HTTPS except for local development on loopback. Redirects and paginated inventories are unsupported.
+If the endpoint times out, returns an error, or sends an empty or invalid list, xcsync keeps the last successful list. `xcsync status` labels that catalog as stale and shows the latest error. For HTTP 401 or 403, check account permissions or replace the key. For HTTP 404, check whether the URL needs `/v1`. Use HTTPS except for local development on loopback. Redirects and paginated inventories are unsupported.
 
 ### Storage and removal
 
