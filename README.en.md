@@ -46,7 +46,7 @@ Run `xcsync providers`, choose an account and search for a model by name under e
 
 When choosing models, **Filter models by ID patterns** lets you include future models automatically. Enter comma-separated patterns such as `claude-*`, then add exclusions such as `*-preview`. A model must match an include pattern when one is present, and an exclude pattern always removes it. Patterns without `/` also match the model name after the provider prefix, so `claude-*` matches `anthropic/claude-sonnet`.
 
-OpenCode picks up edits within a few seconds. Syncing, changing your model selection or replacing the API key preserves overrides. To upgrade to v0.6.0, rerun the installer. Starting `xcsync providers` or running `xcsync sync` updates the plugin. Existing profiles and ID-only caches still work.
+OpenCode picks up edits within a few seconds. Syncing, changing your model selection or replacing the API key preserves overrides. To upgrade to v0.6.1, rerun the installer. Starting `xcsync providers` or running `xcsync sync` updates the plugin. Existing profiles and ID-only caches still work.
 
 <details>
 <summary>Test model replies</summary>

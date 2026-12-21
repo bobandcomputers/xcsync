@@ -321,6 +321,17 @@ type SyncResult = {
   error: string | null;
 };
 
+function printSyncResult(result: SyncResult) {
+  if (result.error) {
+    console.error(`${result.name}  ${result.error}`);
+    return;
+  }
+  console.log(`${result.name}  ${result.enabled} enabled`);
+  for (const id of result.added) console.log(`  + ${id}`);
+  for (const id of result.changed) console.log(`  ~ ${id} (metadata changed)`);
+  for (const id of result.missing) console.log(`  - ${id}`);
+}
+
 async function sync(root: string, all: Profile[], json = false) {
   const accounts = await (await client()).credential.list();
   const results = await mapLimit(all, 3, async (p): Promise<SyncResult> => {
@@ -347,11 +358,12 @@ async function sync(root: string, all: Profile[], json = false) {
         staleCatalog: false,
         error: null,
       };
+      if (!json) printSyncResult(result);
       return result;
     } catch (e) {
       const error = failure(e);
       if (old) saveCatalog(root, p, old, error);
-      return {
+      const result: SyncResult = {
         name: p.name,
         enabled: visible(p, old?.ids ?? []).length,
         added: [],
@@ -361,20 +373,10 @@ async function sync(root: string, all: Profile[], json = false) {
         staleCatalog: Boolean(old),
         error,
       };
+      if (!json) printSyncResult(result);
+      return result;
     }
   });
-  if (!json)
-    for (const result of results) {
-      if (result.error) {
-        console.error(`${result.name}  ${result.error}`);
-        continue;
-      }
-      console.log(`${result.name}  ${result.enabled} enabled`);
-      for (const id of result.added) console.log(`  + ${id}`);
-      for (const id of result.changed)
-        console.log(`  ~ ${id} (metadata changed)`);
-      for (const id of result.missing) console.log(`  - ${id}`);
-  }
   const failed = results.some((result) => result.error !== null);
   if (json)
     console.log(
