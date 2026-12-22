@@ -1,7 +1,14 @@
 import { Provider, Plugin, Rpc } from "@opencode/plugin";
 import { Problem } from "../discovery";
 import { mapLimit } from "../concurrency";
-import { cached, idFor, profiles, toolChecks, visible } from "../state";
+import {
+  cached,
+  idFor,
+  openCodeDefaultsVisible,
+  profiles,
+  toolChecks,
+  visible,
+} from "../state";
 import { indexCatalog, resolveModel, type ModelDetails } from "./model";
 import { refresh } from "./refresh";
 
@@ -43,7 +50,8 @@ export default Plugin.define({
         return { p, ids, metadata, checks: toolChecks(root, p) };
       });
     let list = load();
-    let last = JSON.stringify(list);
+    let showDefaults = openCodeDefaultsVisible(root);
+    let last = { providers: JSON.stringify(list), showDefaults };
     const details = new Map<string, Record<string, ModelDetails>>();
     await ctx.provider.transform((editor) => {
       const catalog = indexCatalog(
@@ -81,6 +89,16 @@ export default Plugin.define({
         details.set(id, models);
       }
     });
+    await ctx.model.transform((editor) => {
+      // OpenCode replays transforms on a fresh list. Skipping ours preserves earlier filters.
+      if (showDefaults || !list.length) return;
+      for (const { providerID, id, enabled } of editor.list()) {
+        if (!enabled || details.has(providerID)) continue;
+        editor.update(providerID, id, (model) => {
+          model.enabled = false;
+        });
+      }
+    });
     await ctx.rpc.register(inspection, {
       async models(input) {
         const { providerID } = input as { providerID: string };
@@ -103,13 +121,16 @@ export default Plugin.define({
       if (busy || stopped) return;
       busy = true;
       try {
-        const next = load(),
-          fingerprint = JSON.stringify(next);
-        if (last !== fingerprint) {
+        const next = load();
+        const providers = JSON.stringify(next);
+        showDefaults = openCodeDefaultsVisible(root);
+        if (last.providers !== providers) {
           list = next;
           await ctx.provider.reload();
-          last = fingerprint;
+        } else if (last.showDefaults !== showDefaults) {
+          await ctx.model.reload();
         }
+        last = { providers, showDefaults };
         await mapLimit(list, 3, ({ p }) =>
           refresh(
             root,

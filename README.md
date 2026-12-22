@@ -51,16 +51,33 @@ xcsync configure
 
 اگر مدل‌ها را نمی‌بینید، چند ثانیه صبر کنید و در <span dir="ltr">OpenCode</span> دستور <span dir="ltr"><code>/reload</code></span> را اجرا کنید.
 
+## انتخاب مدل‌های قابل نمایش در <span dir="ltr"><code>/models</code></span>
+
+به‌طور پیش‌فرض، <span dir="ltr">OpenCode</span> مدل‌های انتخابی شما در <span dir="ltr">xcsync</span> را کنار مدل‌های معمول خود نشان می‌دهد. برای اینکه فقط مدل‌های <span dir="ltr">xcsync</span> را ببینید، در منوی اصلی گزینهٔ <span dir="ltr"><strong>Hide OpenCode defaults (xcsync only)</strong></span> را انتخاب کنید. این گزینه مدل‌های همهٔ ارائه‌دهندگان دیگر، از جمله ارائه‌دهندگانی را که خارج از <span dir="ltr">xcsync</span> اضافه کرده‌اید، پنهان می‌کند. با گزینهٔ <span dir="ltr"><strong>Show OpenCode default models</strong></span> فهرست قبلی برمی‌گردد. مدل‌هایی که جای دیگری غیرفعال کرده‌اید، غیرفعال می‌مانند.
+
+برای تغییر مستقیم این تنظیم، <span dir="ltr"><code>xcsync defaults hide</code></span> یا <span dir="ltr"><code>xcsync defaults show</code></span> را اجرا کنید. فرمان <span dir="ltr"><code>xcsync defaults</code></span> تنظیم فعلی را نشان می‌دهد. انتخاب شما برای همهٔ پروژه‌ها ذخیره می‌شود و پس از همگام‌سازی یا اجرای دوبارهٔ برنامه باقی می‌ماند. چند ثانیه بعد، <span dir="ltr"><code>/models</code></span> را دوباره باز کنید. اگر تغییری ندیدید، <span dir="ltr"><code>/reload</code></span> را اجرا کنید.
+
+حساب‌ها و تنظیمات ارائه‌دهندگان دست‌نخورده می‌مانند. ممکن است همچنان بتوانید با وارد کردن شناسهٔ کامل یک مدل پنهان، از آن استفاده کنید.
+
+## فهرست مدل‌ها و نتیجهٔ آخرین آزمایش پاسخ
+
+فرمان <span dir="ltr"><code>xcsync models</code></span> را اجرا کنید یا گزینهٔ <span dir="ltr"><strong>List models by provider</strong></span> را بزنید. در جدول، هر مدل یک بار نمایش داده می‌شود. مدل‌هایی که ارائه‌دهندگان بیشتری دارند بالاتر می‌آیند. دو ستون آخر تعداد ارائه‌دهندگان و نام‌هایشان را با جداکنندهٔ ویرگول نشان می‌دهند.
+
+ستون <span dir="ltr"><strong>Last active</strong></span> نتیجهٔ آخرین آزمایش کامل‌شدهٔ <span dir="ltr"><strong>Test model replies</strong></span> را بین ارائه‌دهندگان همان مدل نشان می‌دهد: ✅ فعال، ❌ فعال نبود، ⚪ آزمایش نشده است. اگر فضا کافی باشد، کنار ایموجی تاریخ و ساعت محلی آزمایش نیز می‌آید. راهنمای زیر جدول معنی ایموجی‌ها را توضیح می‌دهد. برای دیدن نتیجهٔ یک ارائه‌دهنده، در <span dir="ltr"><strong>Manage providers</strong></span> آن را انتخاب کنید و <span dir="ltr"><strong>List all models</strong></span> را بزنید. در این نما، مدل‌های فعال و غیرفعال جدا هستند و نام همهٔ ارائه‌دهندگان هر مدل را هم می‌بینید.
+
+نمایش فهرست فقط از داده‌های ذخیره‌شده استفاده می‌کند و درخواستی برای آزمایش مدل‌ها نمی‌فرستد. نسخه‌های قبلی نتیجهٔ آزمایش پاسخ را ذخیره نمی‌کردند، بنابراین ابتدا همهٔ مدل‌ها آزمایش‌نشده‌اند. سابقهٔ هر ارائه‌دهنده به حساب OpenCode، نشانی پایه و قالب درخواست همان اتصال وابسته است. با تغییر هرکدام، سابقهٔ قبلی برای اتصال تازه نمایش داده نمی‌شود. فقط نتیجه و زمان آزمایش ذخیره می‌شود، نه متن پاسخ یا پیام خطا. همگام‌سازی و بررسی ابزارها نتیجهٔ آزمایش پاسخ را تغییر نمی‌دهند. در خروجی <span dir="ltr"><code>xcsync models --json</code></span>، فیلد <span dir="ltr"><code>lastCheck</code></span> شامل نام ارائه‌دهنده، نتیجه و زمان آزمایش به میلی‌ثانیه از مبدأ یونیکس است. مقدار آن برای مدل آزمایش‌نشده <span dir="ltr"><code>null</code></span> است.
+
 ## بررسی و تغییر قابلیت‌های یک مدل
 
-دستور <span dir="ltr"><code>xcsync providers</code></span> را اجرا کنید، حساب را انتخاب کنید و در یکی از دو گزینهٔ زیر نام مدل را جست‌وجو کنید.
+دستور <span dir="ltr"><code>xcsync providers</code></span> را اجرا کنید، حساب را انتخاب کنید و سپس یکی از گزینه‌های زیر را بزنید.
 
+- گزینهٔ <span dir="ltr"><strong>List all models</strong></span> همهٔ مدل‌های فهرست آن ارائه‌دهنده را نشان می‌دهد، حتی اگر غیرفعال باشند یا پاسخ متنی ندهند. مدل‌های فعال جداگانه مشخص می‌شوند.
 - گزینهٔ <span dir="ltr"><strong>Inspect model details</strong></span> نوع مدل، پشتیبانی از فراخوانی ابزار، قالب‌های ورودی و خروجی، دما، سطوح استدلال، خروجی ساختاریافته، محدودیت‌های توکن، خانوادهٔ مدل، تاریخ انتشار و قیمت‌ها را نشان می‌دهد. کنار هر مقدار، منبع آن را می‌بینید. عبارت <span dir="ltr"><code>unknown</code></span> یعنی برای آن مورد اطلاعاتی در دسترس نیست.
 - با گزینهٔ <span dir="ltr"><strong>Override model capabilities</strong></span> می‌توانید یک تنظیم را فقط برای همان مدل و حساب تغییر دهید. مثلاً اگر مدل درخواست‌های دارای ابزار را رد می‌کند، <span dir="ltr"><strong>Tool calling</strong></span> و سپس <span dir="ltr"><strong>No</strong></span> را انتخاب کنید. برای بازگشت به تشخیص خودکار، دوباره همان تنظیم را باز کنید و <span dir="ltr"><strong>Automatic detection</strong></span> را بزنید. بقیهٔ تنظیمات حفظ می‌شوند.
 
-هنگام انتخاب مدل، گزینهٔ <span dir="ltr"><strong>Filter models by ID patterns</strong></span> مدل‌های آینده را هم به‌صورت خودکار انتخاب می‌کند. الگوها را با ویرگول جدا کنید، مثلاً <span dir="ltr"><code>claude-*</code></span> و برای حذف نسخه‌های آزمایشی <span dir="ltr"><code>*-preview</code></span>. اگر الگوی شامل وجود داشته باشد، مدل باید با یکی از آن‌ها جور شود و الگوی حذف همیشه اولویت دارد. الگوهای بدون <span dir="ltr"><code>/</code></span> نام مدل پس از پیشوند ارائه‌دهنده را هم بررسی می‌کنند.
+هنگام انتخاب مدل، گزینهٔ <span dir="ltr"><strong>Filter models by ID patterns</strong></span> مدل‌های آینده را هم به‌صورت خودکار انتخاب می‌کند. الگوها را با ویرگول جدا کنید، مثلاً <span dir="ltr">`claude-*`</span> و برای حذف نسخه‌های آزمایشی <span dir="ltr">`*-preview`</span>. اگر الگوی شامل وجود داشته باشد، مدل باید با یکی از آن‌ها جور شود و الگوی حذف همیشه اولویت دارد. الگوهای بدون <span dir="ltr"><code>/</code></span> نام مدل پس از پیشوند ارائه‌دهنده را هم بررسی می‌کنند.
 
-تغییرات پس از چند ثانیه در <span dir="ltr">OpenCode</span> اعمال می‌شوند. همگام‌سازی، تغییر فهرست انتخابی و تعویض کلید، تنظیمات اختصاصی مدل‌ها را حفظ می‌کنند. برای ارتقا به نسخهٔ <span dir="ltr">0.6.1</span>، نصب‌کننده را دوباره اجرا کنید. اجرای <span dir="ltr"><code>xcsync providers</code></span> یا <span dir="ltr"><code>xcsync sync</code></span> افزونه را به‌روز می‌کند. حساب‌های قبلی و حافظهٔ نهانی که فقط شناسهٔ مدل‌ها را دارد همچنان قابل استفاده‌اند.
+تغییرات پس از چند ثانیه در <span dir="ltr">OpenCode</span> اعمال می‌شوند. همگام‌سازی، تغییر فهرست انتخابی و تعویض کلید، تنظیمات اختصاصی مدل‌ها را حفظ می‌کنند. برای ارتقا به نسخهٔ <span dir="ltr">0.7.0</span>، نصب‌کننده را دوباره اجرا کنید. اجرای <span dir="ltr"><code>xcsync providers</code></span> یا <span dir="ltr"><code>xcsync sync</code></span> افزونه را به‌روز می‌کند. حساب‌های قبلی و حافظهٔ نهانی که فقط شناسهٔ مدل‌ها را دارد همچنان قابل استفاده‌اند.
 
 <details>
 <summary>آزمایش پاسخ مدل‌ها</summary>
@@ -83,18 +100,23 @@ xcsync configure
 <details>
 <summary>فرمان‌ها، به‌روزرسانی و حذف</summary>
 
-| فرمان                                                | کاربرد                                                                                    |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| <span dir="ltr"><code>xcsync</code></span>           | باز کردن راهنمای تعاملی                                                                   |
-| <span dir="ltr"><code>xcsync configure</code></span> | افزودن ارائه‌دهنده                                                                        |
-| <span dir="ltr"><code>xcsync sync</code></span>      | نمایش مدل‌های اضافه‌شده (`+`)، حذف‌شده (`-`) و مدل‌هایی که فقط مشخصاتشان تغییر کرده (`~`) |
-| <span dir="ltr"><code>xcsync status</code></span>    | نمایش تعداد مدل‌های فعال، زمان همگام‌سازی، فهرست‌های قدیمی، نتیجهٔ بررسی ابزارها و خطاها |
-| <span dir="ltr"><code>xcsync doctor</code></span>    | بررسی فایل اجرایی، مسیر تنظیمات، افزونه، سرویس و ثبت مدل‌ها در <span dir="ltr">OpenCode</span> |
-| <span dir="ltr"><code>xcsync providers</code></span> | بررسی قابلیت‌ها، آزمایش پاسخ، بررسی ابزارها و مدیریت حساب‌ها                              |
-| <span dir="ltr"><code>xcsync restore</code></span>   | بازگرداندن انتخاب مدل‌ها، تنظیمات اختصاصی و فاصلهٔ همگام‌سازی قبلی                         |
-| <span dir="ltr"><code>xcsync uninstall</code></span> | حذف حساب‌ها، افزونه، داده‌ها و فایل‌های نصب‌شدهٔ <span dir="ltr">xcsync</span>             |
+| فرمان                                                              | کاربرد                                                                                         |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| <span dir="ltr"><code>xcsync</code></span>                         | باز کردن راهنمای تعاملی                                                                        |
+| <span dir="ltr"><code>xcsync providers</code></span>               | انتخاب مدل‌ها، بررسی قابلیت‌ها، آزمایش پاسخ و مدیریت حساب‌ها                                   |
+| <span dir="ltr"><code>xcsync models</code></span>                  | نمایش مدل‌ها، نتیجهٔ آخرین آزمایش پاسخ و تعداد و نام ارائه‌دهندگان هر مدل                       |
+| <span dir="ltr"><code>xcsync sync</code></span>                    | نمایش مدل‌های اضافه‌شده (`+`)، حذف‌شده (`-`) و مدل‌هایی که فقط مشخصاتشان تغییر کرده (`~`)      |
+| <span dir="ltr"><code>xcsync defaults</code></span>                | نمایش تنظیم فهرست مدل‌ها؛ با `hide` فقط مدل‌های خودتان و با `show` مدل‌های دیگر را هم ببینید   |
+| <span dir="ltr"><code>xcsync status</code></span>                  | نمایش تنظیم فهرست مدل‌ها، تعداد مدل‌های فعال، زمان همگام‌سازی، نتیجهٔ بررسی ابزارها و خطاها     |
+| <span dir="ltr"><code>xcsync configure</code></span>               | افزودن ارائه‌دهنده                                                                             |
+| <span dir="ltr"><code>xcsync export &lt;provider&gt;</code></span> | خروجی JSON از اطلاعات ارائه‌دهنده و کلید API آن                                                |
+| <span dir="ltr"><code>xcsync doctor</code></span>                  | بررسی فایل اجرایی، مسیر تنظیمات، افزونه، سرویس و ثبت مدل‌ها در <span dir="ltr">OpenCode</span> |
+| <span dir="ltr"><code>xcsync restore</code></span>                 | بازگرداندن انتخاب مدل‌ها، تنظیمات اختصاصی و فاصلهٔ همگام‌سازی قبلی                              |
+| <span dir="ltr"><code>xcsync uninstall</code></span>               | حذف حساب‌ها، افزونه، داده‌ها و فایل‌های نصب‌شدهٔ <span dir="ltr">xcsync</span>                  |
 
-برای به‌روزرسانی، دستور نصب را دوباره اجرا کنید و بعد <span dir="ltr"><code>xcsync sync</code></span> را بزنید. هنگام حذف، برنامه از شما تأیید می‌گیرد. <span dir="ltr">OpenCode</span> و حساب‌های دیگر باقی می‌مانند. اگر مدل‌ها در <span dir="ltr">OpenCode</span> ناپدید یا قدیمی شدند، <span dir="ltr"><code>xcsync doctor</code></span> را اجرا کنید. این فرمان فایل اجرایی انتخاب‌شده، دسکتاپ یا مستقل بودن آن، مسیر تنظیمات، نسخهٔ افزونه، نسخهٔ سرویس و ثبت ارائه‌دهنده و مدل‌ها را بررسی می‌کند. برای خروجی قابل استفاده در اسکریپت، به فرمان‌های <span dir="ltr"><code>doctor</code></span>، <span dir="ltr"><code>status</code></span> یا <span dir="ltr"><code>sync</code></span> گزینهٔ <span dir="ltr"><code>--json</code></span> را اضافه کنید.
+برای دیدن هر مدل و ارائه‌دهندگانی که آن را دارند، <span dir="ltr"><code>xcsync models</code></span> را اجرا کنید. برای به‌روزرسانی، دستور نصب را دوباره اجرا کنید و بعد <span dir="ltr"><code>xcsync sync</code></span> را بزنید. هنگام حذف، برنامه از شما تأیید می‌گیرد. <span dir="ltr">OpenCode</span> و حساب‌های دیگر باقی می‌مانند. اگر مدل‌ها در <span dir="ltr">OpenCode</span> ناپدید یا قدیمی شدند، <span dir="ltr"><code>xcsync doctor</code></span> را اجرا کنید. این فرمان فایل اجرایی انتخاب‌شده، دسکتاپ یا مستقل بودن آن، مسیر تنظیمات، نسخهٔ افزونه، نسخهٔ سرویس و ثبت ارائه‌دهنده و مدل‌ها را بررسی می‌کند. برای خروجی قابل استفاده در اسکریپت، به فرمان‌های <span dir="ltr"><code>doctor</code></span>، <span dir="ltr"><code>models</code></span>، <span dir="ltr"><code>status</code></span> یا <span dir="ltr"><code>sync</code></span> گزینهٔ <span dir="ltr"><code>--json</code></span> را اضافه کنید.
+
+برای دریافت اطلاعات کامل یک ارائه‌دهنده، <span dir="ltr"><code>xcsync export &lt;provider&gt;</code></span> را اجرا کنید. خروجی JSON شامل کلید API ذخیره‌شده در OpenCode، نشانی پایه، پروتکل، انتخاب مدل‌ها، تنظیمات اختصاصی، فهرست نهان مدل‌ها و نتیجهٔ بررسی ابزارهاست.
 
 </details>
 

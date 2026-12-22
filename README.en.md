@@ -37,16 +37,33 @@ xcsync configure
 
 If your models are missing, wait a few seconds and type `/reload` in OpenCode.
 
+## Choose what appears in `/models`
+
+By default, OpenCode shows your selected xcsync models alongside its usual models. Run `xcsync` and choose **Hide OpenCode defaults (xcsync only)** to hide every other provider's models, including any you added outside xcsync. Choose **Show OpenCode default models** to bring back the previous list. Models you disabled elsewhere stay disabled.
+
+You can also run `xcsync defaults hide` or `xcsync defaults show`. Run `xcsync defaults` to check the saved setting. It applies across projects and survives syncs and restarts. Wait a few seconds and reopen `/models`. If the list hasn't updated, run `/reload` in OpenCode.
+
+This filter leaves accounts and provider settings in place. OpenCode may still accept hidden models by their full ID.
+
+## List models and check their last reply
+
+Run `xcsync models` or choose **List models by provider**. The table lists each cached model once, with the most widely shared models first. The last two columns show the number of providers and their names, separated by commas.
+
+**Last active** shows the latest completed **Test model replies** result across the providers listed for that model: ✅ active, ❌ not active, ⚪ unchecked. When there is room, the emoji is followed by the local date and time of that test. The legend below the table explains the emoji. To see one provider's result, open **Manage providers**, select the provider and choose **List all models**. That view separates enabled and disabled models and still shows every provider offering each model.
+
+Listing models reads the local cache and sends no test requests. Results start out unchecked because earlier versions didn't save reply tests. Each provider's history is tied to its OpenCode account, base URL and request format. Changing any of these starts a new history. xcsync saves the result and test time, without reply text or error messages. Sync and tool verification leave reply results alone. `xcsync models --json` includes `lastCheck` with the provider, status and time in Unix milliseconds, or `null` if unchecked.
+
 ## Inspect or change a model
 
-Run `xcsync providers`, choose an account and search for a model by name under either action.
+Run `xcsync providers`, choose an account, then choose an action.
 
+- **List all models** includes models that can't return text, such as image generators. These stay unchecked in the reply column.
 - **Inspect model details** shows the model type, tool calling, input and output formats, temperature, reasoning efforts, structured output, token limits, family, release date and prices. Each value includes its source. `unknown` means xcsync has no value for that field.
 - **Override model capabilities** lets you change one field for that model on that account. For example, if a model rejects tools, choose **Tool calling** and **No**. To undo the change, select that field again and choose **Automatic detection**. Other settings stay in place.
 
 When choosing models, **Filter models by ID patterns** lets you include future models automatically. Enter comma-separated patterns such as `claude-*`, then add exclusions such as `*-preview`. A model must match an include pattern when one is present, and an exclude pattern always removes it. Patterns without `/` also match the model name after the provider prefix, so `claude-*` matches `anthropic/claude-sonnet`.
 
-OpenCode picks up edits within a few seconds. Syncing, changing your model selection or replacing the API key preserves overrides. To upgrade to v0.6.1, rerun the installer. Starting `xcsync providers` or running `xcsync sync` updates the plugin. Existing profiles and ID-only caches still work.
+OpenCode picks up edits within a few seconds. Syncing, changing your model selection or replacing the API key preserves overrides. To upgrade to v0.7.0, rerun the installer. Starting `xcsync providers` or running `xcsync sync` updates the plugin. Existing profiles and ID-only caches still work.
 
 <details>
 <summary>Test model replies</summary>
@@ -69,20 +86,25 @@ The check runs in a temporary workspace with a temporary agent that denies other
 <details>
 <summary>Commands, updates and removal</summary>
 
-| Command            | What it does                                                              |
-| ------------------ | ------------------------------------------------------------------------- |
-| `xcsync`           | Opens the wizard                                                          |
-| `xcsync configure` | Connects another provider                                                 |
-| `xcsync sync`      | Reports added (`+`), missing (`-`) and metadata-only (`~`) changes        |
-| `xcsync status`    | Shows enabled counts, sync time, stale catalogs, tool checks and errors  |
-| `xcsync doctor`    | Diagnoses OpenCode executable, config, plugin, service and model state   |
-| `xcsync providers` | Inspects capabilities, tests replies, verifies tools and manages accounts |
-| `xcsync restore`   | Restores the previous selections, overrides and refresh intervals         |
-| `xcsync uninstall` | Removes xcsync accounts, plugin, data and installed files                 |
+| Command                    | What it does                                                                              |
+| -------------------------- | ----------------------------------------------------------------------------------------- |
+| `xcsync`                   | Opens the wizard                                                                          |
+| `xcsync providers`         | Chooses models, inspects capabilities, tests replies and manages accounts                 |
+| `xcsync models`            | Lists cached models, last reply test results, provider counts and provider names          |
+| `xcsync sync`              | Reports added (`+`), missing (`-`) and metadata-only (`~`) changes                        |
+| `xcsync defaults`          | Shows the picker setting. Add `hide` for xcsync only or `show` to include other providers |
+| `xcsync status`            | Shows the picker setting, enabled counts, sync time, tool checks and errors               |
+| `xcsync configure`         | Connects another provider                                                                 |
+| `xcsync export <provider>` | Exports provider details and its API key as JSON                                          |
+| `xcsync doctor`            | Diagnoses OpenCode executable, config, plugin, service and model state                    |
+| `xcsync restore`           | Restores the previous selections, overrides and refresh intervals                         |
+| `xcsync uninstall`         | Removes xcsync accounts, plugin, data and installed files                                 |
 
 To update, run the install command again. Starting `xcsync providers` or running `xcsync sync` updates the OpenCode plugin. Uninstall asks for confirmation and leaves OpenCode and other providers installed.
 
-Run `xcsync doctor` when OpenCode shows a missing or stale model. It reports which OpenCode executable xcsync selected, whether it came from Desktop or the standalone CLI, the active config directory, the installed plugin version, the running service version, and provider model registration. It gives the next command when a state is stale. Add `--json` to `doctor`, `status` or `sync` for machine-readable output. These commands return a nonzero exit code when they find a problem.
+Run `xcsync doctor` when OpenCode shows a missing or stale model. It reports which OpenCode executable xcsync selected, whether it came from Desktop or the standalone CLI, the active config directory, the installed plugin version, the running service version, and provider model registration. It gives the next command when a state is stale. Add `--json` to `doctor`, `models`, `status` or `sync` for machine-readable output. These commands return a nonzero exit code when they find a problem.
+
+Run `xcsync export <provider>` to print a JSON bundle with that provider's API key, base URL, protocol, model selection, overrides, cached catalog, and tool checks. The command reads the saved key from OpenCode and includes it in the JSON output.
 
 </details>
 

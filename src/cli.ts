@@ -1,4 +1,5 @@
 import * as ui from "@clack/prompts";
+import { styleText } from "node:util";
 import { join } from "node:path";
 import { rmSync } from "node:fs";
 import { version } from "../package.json";
@@ -15,6 +16,9 @@ import {
 import { uninstall } from "./opencode/uninstall";
 import { checkModel } from "./model-check";
 import { checkToolCalling } from "./tool-check";
+import { modelsByProvider, providerModelRows } from "./model-list";
+import { modelTable, replyLegend } from "./model-table";
+import { providerExport } from "./provider-export";
 import { doctor as runDoctor, printDoctor } from "./doctor";
 import {
   describeModel,
@@ -43,7 +47,12 @@ import {
   idFor,
   knownBases,
   rememberBase,
+  replyCheckFile,
+  replyChecks,
+  saveReplyCheck,
   saveToolCheck,
+  openCodeDefaultsVisible,
+  setOpenCodeDefaultsVisible,
   toolCheckFile,
   toolChecks,
   validModelPattern,
@@ -103,7 +112,12 @@ type ModelSelection = Pick<Profile, "picks" | "modelRules">;
 
 function modelPatterns(raw: string) {
   return [
-    ...new Set(raw.split(",").map((pattern) => pattern.trim()).filter(Boolean)),
+    ...new Set(
+      raw
+        .split(",")
+        .map((pattern) => pattern.trim())
+        .filter(Boolean),
+    ),
   ];
 }
 
@@ -114,7 +128,9 @@ async function askModelPatterns(message: string, current: string[] = []) {
       placeholder: "claude-*, anthropic/claude-*",
       initialValue: current.join(", "),
       validate: (value) =>
-        modelPatterns(value ?? "").some((pattern) => !validModelPattern(pattern))
+        modelPatterns(value ?? "").some(
+          (pattern) => !validModelPattern(pattern),
+        )
           ? "Use comma-separated model patterns. * matches any characters."
           : undefined,
     }),
@@ -389,6 +405,7 @@ function statusReport(root: string, all: Profile[]) {
   return {
     version,
     root,
+    showOpenCodeDefaults: openCodeDefaultsVisible(root),
     providers: all.map((p) => {
       const c = cached(root, p);
       const checks = Object.values(toolChecks(root, p));
@@ -414,6 +431,158 @@ function statusReport(root: string, all: Profile[]) {
     ok: all.every((p) => !cached(root, p)?.error),
   };
 }
+
+function defaultsStatus(show: boolean) {
+  return `OpenCode model picker: ${show ? "xcsync and other providers" : "xcsync only"}`;
+}
+
+function changeDefaults(root: string, all: Profile[], show: boolean) {
+  if (!all.length) throw new Problem("Run xcsync configure first.");
+  apply(all, false);
+  setOpenCodeDefaultsVisible(root, show);
+  ui.log.success(`${defaultsStatus(show)}. Reopen /models in a few seconds.`);
+}
+
+function modelSources(root: string, all: Profile[], selected?: Profile) {
+  return all.map((profile) => {
+    const catalog = cached(root, profile);
+    return {
+      name: profile.name,
+      ids: catalog?.ids ?? [],
+      replies:
+        !selected || selected.name === profile.name
+          ? replyChecks(root, profile)
+          : undefined,
+      staleCatalog: Boolean(catalog?.error),
+      error:
+        catalog?.error ??
+        (catalog ? undefined : "No cached catalog. Run xcsync sync."),
+    };
+  });
+}
+
+function terminalColumns() {
+  const width = process.stdout.columns || Number(process.env.COLUMNS);
+  return Number.isSafeInteger(width) && width > 0 ? width : 120;
+}
+
+function listModels(root: string, all: Profile[], json = false) {
+  const sources = modelSources(root, all);
+  const models = modelsByProvider(sources);
+  if (sources.some((source) => source.error)) process.exitCode = 1;
+  if (json) {
+    console.log(
+      JSON.stringify(
+        {
+          version,
+          models,
+          providers: sources.map(({ name, ids, error, staleCatalog }) => ({
+            name,
+            count: ids.length,
+            error: error ?? null,
+            staleCatalog,
+          })),
+        },
+        null,
+        2,
+      ),
+    );
+    return;
+  }
+  const columns = terminalColumns();
+  if (models.length) {
+    const shared = models.filter((model) => model.providerCount > 1).length;
+    const summary = `${models.length} ${models.length === 1 ? "model" : "models"}  ·  ${all.length} ${all.length === 1 ? "provider" : "providers"}  ·  ${shared} shared`;
+    console.log(styleText("bold", Bun.wrapAnsi(summary, columns)));
+    models.sort((a, b) => b.providerCount - a.providerCount);
+    console.log(modelTable(models, columns));
+    console.log(replyLegend(columns));
+  } else {
+    console.log(Bun.wrapAnsi("No cached models. Run xcsync sync.", columns));
+  }
+  const issues = sources.filter((source) => source.error);
+  if (issues.length) {
+    console.log("");
+    console.log(
+      Bun.wrapAnsi(
+        styleText(["yellow", "bold"], `Catalog issues (${issues.length})`),
+        columns,
+        { hard: true },
+      ),
+    );
+    for (const source of issues) {
+      const status = source.staleCatalog
+        ? `  ${source.ids.length} cached models  stale catalog:`
+        : "";
+      const issue = `${styleText("yellow", "!")} ${source.name}${status} ${source.error}`;
+      console.log(Bun.wrapAnsi(issue, columns, { hard: true }));
+    }
+  }
+}
+
+async function exportProvider(root: string, profile: Profile) {
+  const accounts = await (await client()).credential.list();
+  const apiKey = providerKey(profile, accounts);
+  console.log(
+    JSON.stringify(
+      providerExport(
+        profile,
+        apiKey,
+        cached(root, profile),
+        toolChecks(root, profile),
+      ),
+      null,
+      2,
+    ),
+  );
+}
+
+function listProviderModels(root: string, all: Profile[], profile: Profile) {
+  const sources = modelSources(root, all, profile);
+  const catalog = sources.find((source) => source.name === profile.name)!;
+  if (!catalog.ids.length) throw new Problem("Run xcsync sync first.");
+  const rows = providerModelRows(
+    modelsByProvider(sources),
+    profile.name,
+    visible(profile, catalog.ids),
+  );
+  const enabled = rows.filter((row) => row.enabled);
+  const disabled = rows.filter((row) => !row.enabled);
+  const columns = terminalColumns();
+  console.log(
+    styleText(
+      "bold",
+      Bun.wrapAnsi(
+        `${rows.length} ${rows.length === 1 ? "model" : "models"}  ·  Reply tests on ${profile.name}`,
+        columns,
+        { hard: true },
+      ),
+    ),
+  );
+  for (const [label, group] of [
+    ["Enabled models", enabled],
+    ["Available but not enabled", disabled],
+  ] as const) {
+    if (!group.length) continue;
+    console.log("");
+    console.log(
+      styleText("bold", Bun.wrapAnsi(`${label} (${group.length})`, columns)),
+    );
+    console.log(modelTable(group, columns));
+  }
+  console.log(replyLegend(columns));
+  if (catalog.error) {
+    console.log("");
+    console.log(
+      Bun.wrapAnsi(
+        `${styleText(["yellow", "bold"], "Catalog is stale")}  ${catalog.error}`,
+        columns,
+        { hard: true },
+      ),
+    );
+  }
+}
+
 async function manage(root: string, all: Profile[]) {
   const p = await ask(
     ui.select({
@@ -423,10 +592,11 @@ async function manage(root: string, all: Profile[]) {
   );
   const action = await choose(p.base, {
     models: "Choose models",
-    inspect: "Inspect model details",
-    override: "Override model capabilities",
+    list: "List all models",
     test: "Test model replies",
+    inspect: "Inspect model details",
     verify: "Verify tool calling",
+    override: "Override model capabilities",
     auto: "Change refresh interval",
     key: "Replace API key",
     remove: "Remove provider",
@@ -434,6 +604,7 @@ async function manage(root: string, all: Profile[]) {
   });
   if (action === "back") return;
   if (action === "key") return connect(root, all, p);
+  if (action === "list") return listProviderModels(root, all, p);
   if (action === "inspect" || action === "override")
     return inspectModel(root, all, p, action === "override");
   if (action === "test") return testModels(root, p);
@@ -456,6 +627,7 @@ async function manage(root: string, all: Profile[]) {
     apply(all.filter((x) => x !== p));
     rmSync(join(root, "backup.json"), { force: true });
     rmSync(cacheFile(root, p), { force: true });
+    rmSync(replyCheckFile(root, p), { force: true });
     rmSync(toolCheckFile(root, p), { force: true });
     const account = (await c.credential.list()).find(
       (a) => a.id === p.credential && a.integrationID === idFor(p.name),
@@ -651,6 +823,7 @@ async function testModels(root: string, p: Profile) {
     } else {
       progress.error(`${id} failed (${result.elapsed} ms)  ${result.error}`);
     }
+    saveReplyCheck(root, p, id, result.status);
   }
   const failed = models.length - replied;
   ui.outro(`${p.name}  ${replied} replied, ${failed} failed.`);
@@ -739,12 +912,32 @@ async function main() {
   const command = process.argv[2];
   const options = process.argv.slice(3);
   const json = options.includes("--json");
+  const exportName =
+    command === "export"
+      ? options.find((option) => !option.startsWith("--"))
+      : undefined;
   if (["--version", "-v"].includes(command ?? ""))
     return console.log(`xcsync ${version}`);
+  if (command === "defaults") {
+    const [mode] = options;
+    if (
+      options.length > 1 ||
+      (mode !== undefined && mode !== "hide" && mode !== "show")
+    ) {
+      process.exitCode = 2;
+      return console.log("Usage: xcsync defaults [hide|show]");
+    }
+    const { root } = paths();
+    if (!mode)
+      return console.log(defaultsStatus(openCodeDefaultsVisible(root)));
+    return changeDefaults(root, profiles(root), mode === "show");
+  }
   if (
     command &&
     ![
       "configure",
+      "export",
+      "models",
       "providers",
       "restore",
       "sync",
@@ -755,20 +948,41 @@ async function main() {
   ) {
     if (!["--help", "-h"].includes(command)) process.exitCode = 2;
     return console.log(
-      `xcsync ${version}\n\nRun xcsync for the wizard.\n  configure   Add a provider\n  providers   Inspect capabilities, test replies, verify tools and manage accounts\n  sync        Fetch model lists and metadata\n  status      Show sync time, tool checks and errors\n  doctor      Diagnose OpenCode, plugin, service and model state\n  restore     Restore previous selections, overrides and refresh intervals\n  uninstall   Remove xcsync, its keys, plugin and local data\n              Add --yes to skip the confirmation prompt\n\nAdd --json to doctor, status or sync for machine-readable output.`,
+      `xcsync ${version}
+
+Run xcsync for the wizard.
+  providers   Choose models, test replies and manage providers
+  models      List cached models, last reply tests and providers
+  sync        Fetch model lists and metadata
+  defaults    Show the model picker setting. Use hide for xcsync only,
+              or show to include other providers again
+  status      Show picker setting, sync time, tool checks and errors
+  configure   Add a provider
+  export      Export provider settings and API key as JSON
+  doctor      Diagnose OpenCode, plugin, service and model state
+  restore     Restore previous selections, overrides and refresh intervals
+  uninstall   Remove xcsync, its keys, plugin and local data
+              Add --yes to skip the confirmation prompt
+
+Add --json to doctor, export, models, status or sync for machine-readable output.`,
     );
   }
   const invalidOption = options.find(
     (option) =>
-      option !== "--json" && !(command === "uninstall" && option === "--yes"),
+      option !== exportName &&
+      option !== "--json" &&
+      !(command === "uninstall" && option === "--yes"),
   );
   if (invalidOption) {
     process.exitCode = 2;
     return console.log(`Unknown option: ${invalidOption}`);
   }
-  if (json && !["doctor", "status", "sync"].includes(command ?? "")) {
+  if (
+    json &&
+    !["doctor", "export", "models", "status", "sync"].includes(command ?? "")
+  ) {
     process.exitCode = 2;
-    return console.log("Usage: xcsync doctor|status|sync --json");
+    return console.log("Usage: xcsync doctor|export|models|status|sync --json");
   }
   const skipUninstallConfirm = process.argv[3] === "--yes";
   if (
@@ -793,19 +1007,28 @@ async function main() {
     return removeXcsync(root, entry, skipUninstallConfirm);
   }
   const all = profiles(root);
-  if (command === "status") {
+  if (command === "export" && !exportName && !process.stdin.isTTY) {
+    process.exitCode = 2;
+    return console.log("Usage: xcsync export <provider>");
+  }
+  if (command === "models") {
     if (!all.length)
       return json
         ? console.log(
-            JSON.stringify({ version, root, providers: [], ok: true }, null, 2),
+            JSON.stringify({ version, models: [], providers: [] }, null, 2),
           )
         : console.log("No providers. Run xcsync configure.");
+    return listModels(root, all, json);
+  }
+  if (command === "status") {
     const report = statusReport(root, all);
     if (json) {
       console.log(JSON.stringify(report, null, 2));
       if (!report.ok) process.exitCode = 1;
       return;
     }
+    if (!all.length) return console.log("No providers. Run xcsync configure.");
+    console.log(defaultsStatus(report.showOpenCodeDefaults));
     for (const provider of report.providers) {
       const checks = provider.toolChecks;
       console.log(
@@ -815,20 +1038,26 @@ async function main() {
     if (!report.ok) process.exitCode = 1;
     return;
   }
-  if (command !== "sync" && !process.stdin.isTTY)
+  if (command !== "sync" && command !== "export" && !process.stdin.isTTY)
     throw new Problem(
-      "Open an interactive terminal for the wizard. Use sync or status for scripts.",
+      "Open an interactive terminal for the wizard. Run xcsync --help for commands.",
     );
   if (!command) intro();
+  const showDefaults = !command && openCodeDefaultsVisible(root);
   const action =
     command ??
     (await choose(
       "Choose your next move",
       all.length
         ? {
-            sync: "Sync model roster",
-            providers: "Manage provider roster",
+            providers: "Manage providers",
+            models: "List models by provider",
+            sync: "Sync models",
+            defaults: showDefaults
+              ? "Hide OpenCode defaults (xcsync only)"
+              : "Show OpenCode default models",
             configure: "Add provider",
+            export: "Export provider and API key",
             restore: "Restore preferences",
             exit: "Exit",
           }
@@ -837,10 +1066,30 @@ async function main() {
   if (action === "exit") return;
   if (action === "configure") return connect(root, all);
   if (!all.length) throw new Problem("Run xcsync configure first.");
+  if (action === "defaults") return changeDefaults(root, all, !showDefaults);
+  if (action === "export") {
+    const profile = exportName
+      ? all.find((provider) => provider.name === exportName)
+      : await ask(
+          ui.select({
+            message: "Provider to export",
+            options: all.map((provider) => ({
+              value: provider,
+              label: provider.name,
+            })),
+          }),
+        );
+    if (!profile)
+      throw new Problem(
+        `No provider named ${exportName}. Run xcsync providers to list providers.`,
+      );
+    return exportProvider(root, profile);
+  }
   if (action === "sync") {
     apply(all, false);
     return sync(root, all, json);
   }
+  if (action === "models") return listModels(root, all);
   if (action === "providers") {
     apply(all, false);
     return manage(root, all);

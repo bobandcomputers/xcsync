@@ -32,6 +32,11 @@ export type ModelRules = {
   exclude: string[];
 };
 
+export type ReplyCheck = {
+  status: "replied" | "failed";
+  checked: number;
+};
+
 export type ToolCheck = {
   status: "untested" | "passed" | "failed";
   checked: number;
@@ -110,6 +115,32 @@ export function write(path: string, data: string) {
     rmSync(temp, { force: true });
   }
 }
+
+function settings(root: string) {
+  const path = join(root, "settings.json");
+  if (!existsSync(path)) return {};
+  try {
+    return record(JSON.parse(readFileSync(path, "utf8")));
+  } catch {
+    return {};
+  }
+}
+
+export function openCodeDefaultsVisible(root: string) {
+  return settings(root).showOpenCodeDefaults !== false;
+}
+
+export function setOpenCodeDefaultsVisible(root: string, visible: boolean) {
+  write(
+    join(root, "settings.json"),
+    JSON.stringify(
+      { ...settings(root), showOpenCodeDefaults: visible },
+      null,
+      2,
+    ),
+  );
+}
+
 export function profiles(root: string, file = "profiles.json"): Profile[] {
   const path = join(root, file);
   if (!existsSync(path)) return [];
@@ -201,6 +232,57 @@ export function cacheFile(root: string, p: Profile) {
   return join(root, "cache", encodeURIComponent(p.credential) + ".json");
 }
 
+export function replyCheckFile(root: string, p: Profile) {
+  return join(root, "replies", encodeURIComponent(p.name) + ".json");
+}
+
+export function replyChecks(
+  root: string,
+  p: Profile,
+): Record<string, ReplyCheck> {
+  const checks: Record<string, ReplyCheck> = Object.create(null);
+  let saved: Record<string, unknown>;
+  try {
+    saved = record(JSON.parse(readFileSync(replyCheckFile(root, p), "utf8")));
+  } catch {
+    return checks;
+  }
+  if (
+    saved.credential !== p.credential ||
+    saved.base !== p.base ||
+    saved.protocol !== p.protocol
+  )
+    return checks;
+  for (const [id, value] of Object.entries(record(saved.checks))) {
+    const { status, checked } = record(value);
+    if (
+      validID(id) &&
+      (status === "replied" || status === "failed") &&
+      typeof checked === "number" &&
+      Number.isSafeInteger(checked) &&
+      checked > 0
+    )
+      checks[id] = { status, checked };
+  }
+  return checks;
+}
+
+export function saveReplyCheck(
+  root: string,
+  p: Profile,
+  id: string,
+  status: ReplyCheck["status"],
+) {
+  if (!validID(id)) throw new Problem("Invalid model ID.");
+  const checks = replyChecks(root, p);
+  checks[id] = { status, checked: Date.now() };
+  const { credential, base, protocol } = p;
+  write(
+    replyCheckFile(root, p),
+    JSON.stringify({ credential, base, protocol, checks }),
+  );
+}
+
 export function toolCheckFile(root: string, p: Profile) {
   return join(root, "checks", encodeURIComponent(p.name) + ".json");
 }
@@ -247,8 +329,7 @@ export function toolChecks(
       checks[id] = {
         ...value,
         stale:
-          value.status !== "untested" &&
-          (!value.connection || !sameConnection),
+          value.status !== "untested" && (!value.connection || !sameConnection),
       };
     }
     return checks;

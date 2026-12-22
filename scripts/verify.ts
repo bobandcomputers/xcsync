@@ -13,7 +13,14 @@ import { version } from "../package.json";
 import { checkModel } from "../src/model-check";
 import { client, modelDetails, paths, testProvider } from "../src/opencode";
 import { resolveOpenCodeCommand } from "../src/opencode/command";
-import { cacheFile, cached, profiles, write, type Profile } from "../src/state";
+import {
+  cacheFile,
+  cached,
+  openCodeDefaultsVisible,
+  profiles,
+  write,
+  type Profile,
+} from "../src/state";
 import { fallback } from "@opencode/client/service";
 
 const windows = process.platform === "win32";
@@ -106,6 +113,7 @@ let payload = Buffer.from("old version");
 let requests = 0;
 let key = "mock-key";
 const generations: string[] = [];
+let failReplyFor: string | undefined;
 let lastEffort: unknown;
 const server = Bun.serve({
   hostname: "127.0.0.1",
@@ -125,6 +133,8 @@ const server = Bun.serve({
       };
       lastEffort = reasoning_effort;
       generations.push(model);
+      if (model === failReplyFor)
+        return new Response("No reply", { status: 400 });
       if (!stream) return new Response("", { status: 400 });
       const chunk = {
         choices: [
@@ -199,16 +209,11 @@ async function run(cmd: string[], exit = 0) {
   }
 }
 // Bun's pseudo-terminal lets the Linux jobs drive the installed wizard.
-async function manageProvider(action: number, steps: [string, string][]) {
-  const prompts: [string, string][] = [
-    ["Provider", "\r"],
-    ["Remove provider", "\x1b[B".repeat(action) + "\r"],
-    ...steps,
-  ];
+async function wizard(args: string[], prompts: [string, string][], exit = 0) {
   let output = "";
   let offset = 0;
   const decoder = new TextDecoder();
-  const proc = Bun.spawn([...cli, "providers"], {
+  const proc = Bun.spawn([...cli, ...args], {
     env: { ...process.env, TERM: "xterm-256color" },
     terminal: {
       cols: 120,
@@ -227,8 +232,8 @@ async function manageProvider(action: number, steps: [string, string][]) {
   try {
     assert.equal(
       await proc.exited,
-      0,
-      `Provider wizard stopped at ${prompts[0]?.[0]}\n${output.slice(-500)}`,
+      exit,
+      `Wizard stopped at ${prompts[0]?.[0]}\n${output.slice(-500)}`,
     );
     assert.equal(prompts.length, 0);
     return output;
@@ -236,6 +241,17 @@ async function manageProvider(action: number, steps: [string, string][]) {
     clearTimeout(timeout);
     proc.terminal?.close();
   }
+}
+function manageProvider(action: number, steps: [string, string][], exit = 0) {
+  return wizard(
+    ["providers"],
+    [
+      ["Provider", "\r"],
+      ["Remove provider", "\x1b[B".repeat(action) + "\r"],
+      ...steps,
+    ],
+    exit,
+  );
 }
 const quotePowerShell = (value: string) => `'${value.replaceAll("'", "''")}'`;
 async function powershell(script: string) {
@@ -273,6 +289,20 @@ try {
   const { root, entry } = paths();
   assert.equal(root, join(config, "opencode", "xcsync"));
   mkdirSync(root, { recursive: true });
+  const configFile = join(config, "opencode", "opencode.json");
+  const configText = JSON.stringify({
+    $schema: "https://opencode.ai/config.json",
+    providers: {
+      fixture: {
+        package: "@opencode/ai/providers/openai-compatible",
+        settings: { baseURL: server.url.origin + "/v1" },
+        models: {
+          first: { name: "Other provider's first model", type: "chat" },
+        },
+      },
+    },
+  });
+  writeFileSync(configFile, configText);
   const reservation = Bun.listen({
     hostname: "127.0.0.1",
     port: 0,
@@ -329,6 +359,35 @@ try {
       await Bun.sleep(500);
     }
   }
+  async function checkPicker(showDefaults: boolean) {
+    const deadline = Date.now() + 30000;
+    for (;;) {
+      // model.list omits disabled models. Both providers deliberately use the same model ID.
+      const picker = (await c.model.list()).data;
+      const others = picker.filter((m) => m.providerID !== "xcsync-ci");
+      const matches = showDefaults
+        ? others.some((m) => m.providerID === "fixture" && m.id === "first")
+        : others.length === 0;
+      if (matches || Date.now() > deadline) {
+        assert.ok(
+          matches,
+          `Expected other providers to be ${showDefaults ? "visible" : "hidden"}`,
+        );
+        assert.deepEqual(
+          picker.filter((m) => m.providerID === "xcsync-ci").map((m) => m.id),
+          ["first"],
+        );
+        assert.ok(
+          (await c.provider.list()).data.some((p) => p.id === "fixture"),
+        );
+        return others
+          .filter((m) => m.providerID === "opencode")
+          .map((m) => m.id)
+          .sort();
+      }
+      await Bun.sleep(500);
+    }
+  }
   await run([...opencode, "service", "stop"]);
   assert.match(await run([...cli, "sync"]), /~ first \(metadata changed\)/);
   const diagnosis = JSON.parse(await run([...cli, "doctor", "--json"])) as {
@@ -341,6 +400,29 @@ try {
   assert.equal(status.ok, true, JSON.stringify(status));
   c = await client();
   const first = await checkModels(["first"], 32768);
+  assert.equal(openCodeDefaultsVisible(root), true);
+  const builtInModels = await checkPicker(true);
+  for (const mode of ["hide", "show"]) {
+    const show = mode === "show";
+    const label = show
+      ? "Show OpenCode default models"
+      : "Hide OpenCode defaults";
+    const message = show ? /xcsync and other providers/ : /xcsync only/;
+    if (!windows) {
+      const output = await wizard([], [[label, "\x1b[B".repeat(3) + "\r"]]);
+      assert.match(output, message);
+      assert.equal(openCodeDefaultsVisible(root), show);
+    }
+    assert.match(await run([...cli, "defaults", mode]), message);
+    assert.match(await run([...cli, "defaults"]), message);
+    assert.equal(openCodeDefaultsVisible(root), show);
+    assert.deepEqual(await checkPicker(show), show ? builtInModels : []);
+    const savedStatus = JSON.parse(await run([...cli, "status", "--json"]));
+    assert.equal(savedStatus.showOpenCodeDefaults, show);
+    assert.deepEqual(profiles(root), [profile]);
+    assert.equal(existsSync(join(root, "backup.json")), false);
+    assert.equal(readFileSync(configFile, "utf8"), configText);
+  }
   assert.equal(first?.capabilities.tools, false);
   assert.deepEqual(first.capabilities.input, ["text"]);
   assert.equal(first.limit.context, 32768);
@@ -356,11 +438,17 @@ try {
   assert.equal(details["google/gemini-nano-banana-3"]?.values.type, "image");
   assert.equal(details["google/gemini-nano-banana-3"]?.values.tools, false);
   assert.equal(details["org/hidden"]?.sources.tools, "default");
+  const initialTable = Bun.stripANSI(await run([...cli, "models"]));
+  assert.match(initialTable, /Model\s*│ Last active\s*│ #\s*│ Providers/);
+  assert.match(initialTable, /first\s*│\s*⚪\s*│\s*1\s*│ ci/);
   if (!windows) {
-    const inspect = await manageProvider(1, [["Search models by name", "\r"]]);
+    const listing = await manageProvider(1, []);
+    assert.match(listing, /google\/gemini-nano-banana-3/);
+    assert.match(listing, /Available but not enabled/);
+    const inspect = await manageProvider(3, [["Search models by name", "\r"]]);
     assert.match(inspect, /Tool calling: no \(provider\)/);
     const overrideTools = (answer: string) =>
-      manageProvider(2, [
+      manageProvider(5, [
         ["Search models by name", "\r"],
         ["Choose a field to override or reset", "\r"],
         ["Automatic detection", answer],
@@ -368,7 +456,7 @@ try {
     await overrideTools("\x1b[B\r");
     await checkModels(["first"], 32768, true);
     key = "mock-replacement";
-    await manageProvider(6, [
+    await manageProvider(7, [
       ["API base URL", "\r"],
       ["API key", key + "\r"],
       ["Save the key in OpenCode", "\r"],
@@ -381,13 +469,41 @@ try {
     await overrideTools("\r");
     await checkModels(["first"], 32768, false);
     assert.equal(profiles(root)[0]?.overrides, undefined);
-    const replyOptions = await manageProvider(3, [
-      ["All text chat models", "\x1b[B\r"],
-      ["Provider charges may apply", "\r"],
-    ]);
+    const replyTest = (confirm: boolean) =>
+      manageProvider(
+        2,
+        [
+          ["All text chat models", "\x1b[B\r"],
+          ["Provider charges may apply", confirm ? "\x1b[D\r" : "\r"],
+        ],
+        confirm ? 1 : 0,
+      );
+    const replyOptions = await replyTest(false);
     assert.match(replyOptions, /All text chat models \(2\)/);
+    assert.deepEqual(generations, []);
+    failReplyFor = "org/hidden";
+    assert.match(await replyTest(true), /1 replied, 1 failed/);
+    failReplyFor = undefined;
+    await replyTest(false);
+    for (const table of [
+      Bun.stripANSI(await run([...cli, "models"])),
+      await manageProvider(1, []),
+    ]) {
+      assert.match(
+        table,
+        /first\s*│\s*✅ \d{2}-\d{2} \d{2}:\d{2}\s*│\s*1\s*│ ci/,
+      );
+      assert.match(
+        table,
+        /org\/hidden\s*│\s*❌ \d{2}-\d{2} \d{2}:\d{2}\s*│\s*1\s*│ ci/,
+      );
+      assert.match(
+        table,
+        /google\/gemini-nano-banana-3\s*│\s*⚪\s*│\s*1\s*│ ci/,
+      );
+    }
+    assert.deepEqual(generations, ["first", "org/hidden"]);
   }
-  assert.deepEqual(generations, []);
   const providerID = await testProvider(c.provider, profile, root);
   const result = await checkModel(c, providerID, "org/hidden");
   assert.equal(result.status, "replied", JSON.stringify(result));
@@ -402,6 +518,14 @@ try {
   models[0]!.context_length = 65536;
   assert.match(await run([...cli, "sync"]), /~ first \(metadata changed\)/);
   await checkModels(["first"], 65536);
+  const report = JSON.parse(await run([...cli, "models", "--json"]));
+  const last = report.models[0].lastCheck;
+  if (windows) assert.equal(last, null);
+  else {
+    assert.equal(last.status, "replied");
+    assert.equal(last.provider, "ci");
+    assert.ok(last.checked > 0);
+  }
   profile.overrides = {
     first: { context: 8192, tools: true },
     "org/second": { tools: false },
@@ -420,7 +544,12 @@ try {
   await checkModels(["org/second"], 16384);
   assert.equal(cached(root, profile)?.metadata["org/second"]?.context, 16384);
   assert.equal(requests, windows ? 6 : 7);
-  assert.deepEqual(generations, ["org/hidden", "first"]);
+  assert.deepEqual(
+    generations,
+    windows
+      ? ["org/hidden", "first"]
+      : ["first", "org/hidden", "org/hidden", "first"],
+  );
   if (windows) {
     originalUserPath = await powershell(
       "[Environment]::GetEnvironmentVariable('Path','User')",
@@ -472,7 +601,7 @@ try {
   );
   assert.equal(remainingPathEntries, "0");
   console.log(
-    `${target} ${version} passed install, update, sync, doctor, model registration, inspection, override, reply, outage and uninstall checks`,
+    `${target} ${version} passed install, update, sync, doctor, model registration, picker visibility, inspection, override, reply, outage and uninstall checks`,
   );
 } finally {
   server.stop(true);
