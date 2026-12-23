@@ -2,13 +2,13 @@
 
 [English](README.en.md) | [فارسی](README.md)
 
-xcsync keeps your model list and capabilities up to date in OpenCode. If a model disappears and later returns, xcsync remembers your selection and any settings you changed for that model.
+xcsync keeps your model list and capabilities up to date in OpenCode and can provide the same saved model connections to Claude Desktop. If a model disappears and later returns, xcsync remembers your selection and any settings you changed for that model.
 
-You’ll need [OpenCode](https://opencode.ai/docs/) v2.4.3 or later and an API URL and key from an OpenAI-compatible provider. On Linux and Windows, xcsync works with either the standalone CLI or the Desktop app’s bundled CLI.
+For OpenCode, you’ll need [OpenCode](https://opencode.ai/docs/) v2.4.3 or later and an API URL and key from an OpenAI-compatible provider or Anthropic. For Claude Desktop alone, xcsync needs Bun and an API URL and key. On Linux and Windows, xcsync works with either the standalone CLI or the Desktop app’s bundled CLI.
 
 ## Install
 
-Open PowerShell on Windows or a terminal on Linux. Install OpenCode Desktop or the standalone CLI first, then copy the command for your system, paste it and press Enter.
+Open PowerShell on Windows or a terminal on Linux. Install OpenCode Desktop or the standalone CLI for OpenCode support. For Claude Desktop alone, Bun is sufficient. Then copy the command for your system, paste it and press Enter.
 
 **Linux**
 
@@ -32,10 +32,52 @@ xcsync configure
 
 1. Select **OpenCode** and give the account a short name like `work`.
 2. Choose a previously used API base URL or enter a new one. Check the address, then paste your API key. xcsync remembers URLs for the next setup.
-3. Choose the request format your provider supports, pick your models or filter them with ID patterns, and choose a refresh schedule.
+3. Choose Chat Completions, the Responses API, or Anthropic Messages, then pick your models or filter them with ID patterns and choose a refresh schedule.
 4. **In OpenCode**, type `/models` and choose a model under your account name.
 
 If your models are missing, wait a few seconds and type `/reload` in OpenCode.
+
+## Use with Claude Desktop
+
+xcsync can run a local Anthropic-compatible gateway for Claude Desktop. This is the same kind of setup as 9Router, but the gateway is bound to your computer and forwards directly to the provider you choose.
+
+Run the setup once:
+
+```sh
+xcsync claude configure
+```
+
+Choose the provider protocol, base URL, API key, models, and one Anthropic mask for each selected model. The mask choices include exact names such as `claude-sonnet-5`, `claude-opus-5`, and `claude-haiku-5`. Then start the gateway:
+
+```sh
+xcsync claude
+```
+
+Leave that terminal open while using Claude Desktop. In Claude Desktop, open **Developer > Configure Third-Party Inference…**, choose **Gateway**, and enter:
+
+| Claude Desktop field | Value                              |
+| -------------------- | ---------------------------------- |
+| Gateway base URL     | `http://127.0.0.1:43183`           |
+| Gateway API key      | The key printed by `xcsync claude` |
+| Gateway auth scheme  | `Bearer`                           |
+| Credential kind      | `Static API key`                   |
+
+The URL must not include `/v1`; Claude Desktop adds that path. Apply the settings, fully quit Claude Desktop, and open it again. The models selected in xcsync will appear in Claude Desktop’s model picker under the exact Anthropic masks you chose. For example, `gpt-6.3-astra` can be advertised as `claude-sonnet-5`, while requests still use the exact underlying model ID, `gpt-6.3-astra`.
+
+The gateway supports native Anthropic providers directly. It translates Claude Desktop requests for providers using Chat Completions or the Responses API. The local key is separate from the upstream provider key. To replace it, run `xcsync claude rotate-token`, update the key in Claude Desktop, and restart the gateway.
+
+### Reasoning effort
+
+The gateway offers `low`, `medium`, `high`, `xhigh`, and `max`. Its saved default is `max`, including when the provider model list has no reasoning metadata. View or change the default with:
+
+```sh
+xcsync claude effort
+xcsync claude effort max
+```
+
+An explicit Anthropic `output_config.effort` value takes priority over the saved default. The gateway forwards the selected value as `reasoning_effort` to Chat Completions, as `reasoning.effort` with `summary: "auto"` to the Responses API, and as adaptive thinking with `output_config.effort` to native Anthropic providers. `none` and `minimal` are accepted for compatible OpenAI clients and are forwarded as received.
+
+Older requests using `thinking.type: "enabled"` and `budget_tokens` are translated to an effort level for OpenAI-compatible providers. The caller's output token limit stays unchanged because reasoning tokens already count toward the provider limit. Unsupported effort values, provider rejections, network failures and the ten-minute upstream deadline produce an error. The gateway makes one generation attempt and never silently changes the selected effort or retries a late or failed generation.
 
 ## Choose what appears in `/models`
 
@@ -86,19 +128,23 @@ The check runs in a temporary workspace with a temporary agent that denies other
 <details>
 <summary>Commands, updates and removal</summary>
 
-| Command                    | What it does                                                                              |
-| -------------------------- | ----------------------------------------------------------------------------------------- |
-| `xcsync`                   | Opens the wizard                                                                          |
-| `xcsync providers`         | Chooses models, inspects capabilities, tests replies and manages accounts                 |
-| `xcsync models`            | Lists cached models, last reply test results, provider counts and provider names          |
-| `xcsync sync`              | Reports added (`+`), missing (`-`) and metadata-only (`~`) changes                        |
-| `xcsync defaults`          | Shows the picker setting. Add `hide` for xcsync only or `show` to include other providers |
-| `xcsync status`            | Shows the picker setting, enabled counts, sync time, tool checks and errors               |
-| `xcsync configure`         | Connects another provider                                                                 |
-| `xcsync export <provider>` | Exports provider details and its API key as JSON                                          |
-| `xcsync doctor`            | Diagnoses OpenCode executable, config, plugin, service and model state                    |
-| `xcsync restore`           | Restores the previous selections, overrides and refresh intervals                         |
-| `xcsync uninstall`         | Removes xcsync accounts, plugin, data and installed files                                 |
+| Command                        | What it does                                                                              |
+| ------------------------------ | ----------------------------------------------------------------------------------------- |
+| `xcsync`                       | Opens the wizard                                                                          |
+| `xcsync providers`             | Chooses models, inspects capabilities, tests replies and manages accounts                 |
+| `xcsync models`                | Lists cached models, last reply test results, provider counts and provider names          |
+| `xcsync sync`                  | Reports added (`+`), missing (`-`) and metadata-only (`~`) changes                        |
+| `xcsync defaults`              | Shows the picker setting. Add `hide` for xcsync only or `show` to include other providers |
+| `xcsync status`                | Shows the picker setting, enabled counts, sync time, tool checks and errors               |
+| `xcsync configure`             | Connects another provider                                                                 |
+| `xcsync claude configure`      | Chooses the provider and models for Claude Desktop                                        |
+| `xcsync claude`                | Starts the local Claude Desktop gateway                                                   |
+| `xcsync claude rotate-token`   | Replaces the local Claude Desktop gateway key                                             |
+| `xcsync claude effort [level]` | Views or changes the saved reasoning effort                                               |
+| `xcsync export <provider>`     | Exports provider details and its API key as JSON                                          |
+| `xcsync doctor`                | Diagnoses OpenCode executable, config, plugin, service and model state                    |
+| `xcsync restore`               | Restores the previous selections, overrides and refresh intervals                         |
+| `xcsync uninstall`             | Removes xcsync accounts, plugin, data and installed files                                 |
 
 To update, run the install command again. Starting `xcsync providers` or running `xcsync sync` updates the OpenCode plugin. Uninstall asks for confirmation and leaves OpenCode and other providers installed.
 
@@ -111,11 +157,11 @@ Run `xcsync export <provider>` to print a JSON bundle with that provider's API k
 <details>
 <summary>Compatibility, troubleshooting and technical details</summary>
 
-Windows and Linux (glibc) support x64 and ARM64. xcsync can use the CLI bundled with the Windows installer and Linux Desktop packages, or the mounted Linux AppImage. Keep the AppImage running while using xcsync. A separate CLI installation is not needed with these Desktop installs. A standalone CLI installed directly or through npm also works. Remove any old `xcsync.exe` before installing on Windows.
+Windows and Linux (glibc) support x64 and ARM64. xcsync can use the CLI bundled with the Windows installer and Linux Desktop packages, or the mounted Linux AppImage. Keep the AppImage running while using xcsync. A separate CLI installation is not needed with these Desktop installs. A standalone CLI installed directly or through npm also works. Bun can run xcsync when you only use the Claude Desktop gateway. Remove any old `xcsync.exe` before installing on Windows.
 
 While the OpenCode plugin is loaded, it refreshes every 5, 15, 30 or 60 minutes. You can exit xcsync after setup. Manual mode fetches the list during setup, after a key replacement, or when you run `xcsync sync`. Sync checks up to three providers at a time. Network errors and HTTP 408, 425, 429 and 5xx responses get up to three attempts; `Retry-After` is honored for waits of up to 10 seconds. Longer waits are left for the next scheduled sync. A failed sync returns a nonzero exit code and marks the last successful catalog as stale.
 
-Discovery sends a bearer-authenticated `GET` to the base URL plus `/models`. It expects a complete list such as `{"data":[{"id":"org/model"}]}`. Sync and automatic refresh only fetch the list. **Test model replies** uses OpenCode’s stateless `experimental.generate.text` API with the provider’s configured request format. **Verify tool calling** runs the resolved OpenCode CLI with a temporary probe plugin, so it exercises the same provider adapter used by Desktop and the standalone CLI. The saved result is shown by inspection immediately; OpenCode may still need `/reload` before its live model metadata changes.
+OpenAI-compatible discovery sends a bearer-authenticated `GET` to the base URL plus `/models` and expects a complete list such as `{"data":[{"id":"org/model"}]}`. Anthropic discovery uses `x-api-key`, the required `anthropic-version` header, and follows model-list pagination. Sync and automatic refresh only fetch model lists. **Test model replies** uses OpenCode’s stateless `experimental.generate.text` API with the provider’s configured request format. **Verify tool calling** runs the resolved OpenCode CLI with a temporary probe plugin, so it exercises the same provider adapter used by Desktop and the standalone CLI. The saved result is shown by inspection immediately; OpenCode may still need `/reload` before its live model metadata changes.
 
 ### How xcsync resolves capabilities
 
@@ -123,11 +169,13 @@ The plugin resolves each field separately. Your override takes priority, followe
 
 For aliases, xcsync recognizes specific vendor prefixes, free variants and Claude version spellings. For example, `openai/gpt-6.3-astra-free` can use `gpt-6.3-astra` as a template, and `anthropic/claude-opus-5.5` can match `claude-opus-5-5`. Requests always use the full ID from your provider. The plugin skips `xcsync-*` templates and leaves out other providers’ request headers and bodies.
 
-The `inferred` label marks a classification or setting derived from the model name, output format or type. Image, video, embedding, audio and transcription models do not inherit chat tool support. A chat model that accepts images can still be a text model. Choosing a model type does not add an API to your provider. The plugin uses the Chat Completions or Responses adapter you selected.
+The `inferred` label marks a classification or setting derived from the model name, output format or type. Image, video, embedding, audio and transcription models do not inherit chat tool support. A chat model that accepts images can still be a text model. Choosing a model type does not add an API to your provider. The plugin uses the Chat Completions, Responses, or Anthropic Messages adapter you selected.
 
 OpenCode receives tool support, modalities, temperature, limits, family, release time and compatible reasoning variants. Inspection also shows reasoning and structured output when reported. Prices use USD per million tokens. The plugin converts per-token `pricing.prompt` and `pricing.completion` and registers costs only when it has both input and output prices. It does not borrow prices from another provider. `xcsync doctor` compares the saved catalog with the provider and model registrations exposed by the running OpenCode service.
 
-If the endpoint times out, returns an error, or sends an empty or invalid list, xcsync keeps the last successful list. `xcsync status` labels that catalog as stale and shows the latest error. For HTTP 401 or 403, check account permissions or replace the key. For HTTP 404, check whether the URL needs `/v1`. Use HTTPS except for local development on loopback. Redirects and paginated inventories are unsupported.
+If the endpoint times out, returns an error, or sends an empty or invalid list, xcsync keeps the last successful list. `xcsync status` labels that catalog as stale and shows the latest error. For HTTP 401 or 403, check account permissions or replace the key. For HTTP 404, check whether the URL needs `/v1`. Use HTTPS except for local development on loopback. Redirects are unsupported. Anthropic model-list pagination is followed.
+
+The Claude Desktop gateway listens only on `127.0.0.1`. It accepts the local Bearer key from Claude Desktop and never exposes the upstream provider key through the gateway. The saved gateway file contains both keys, so protect the xcsync configuration directory and do not include it in backups or public reports. The gateway forwards prompts and model responses to the selected upstream provider.
 
 ### Storage and removal
 

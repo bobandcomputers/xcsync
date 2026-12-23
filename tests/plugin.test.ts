@@ -11,6 +11,7 @@ import {
   type Profile,
 } from "../src/state";
 import { refresh } from "../src/opencode/refresh";
+import { readFileSync } from "node:fs";
 
 test("profiles keep valid overrides for unavailable IDs and reset one field at a time", () => {
   const root = mkdtempSync(join(tmpdir(), "xcsync-"));
@@ -61,6 +62,14 @@ test("profiles keep valid overrides for unavailable IDs and reset one field at a
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("native Anthropic profiles use the Anthropic OpenCode adapter", () => {
+  const plugin = readFileSync(
+    new URL("../src/opencode/plugin.ts", import.meta.url),
+    "utf8",
+  );
+  expect(plugin).toContain('"@opencode/ai/providers/anthropic"');
 });
 
 test("refresh retains cached models on failure and restores picks on recovery", async () => {

@@ -51,7 +51,7 @@ function Find-OpenCode {
     }
   }
 }
-if (!(Find-OpenCode)) { throw 'Install OpenCode Desktop or the OpenCode CLI first.' }
+if (!(Find-OpenCode) -and !(Get-Command bun -ErrorAction SilentlyContinue)) { throw 'Install OpenCode Desktop, the OpenCode CLI, or Bun first.' }
 $existing = Get-Command xcsync -ErrorAction SilentlyContinue
 if ($existing -and $existing.Source -ne $launcher) { throw 'Remove the previous xcsync executable before installing.' }
 foreach ($file in $target,$launcher,$powershellLauncher) {
@@ -127,10 +127,15 @@ function Find-OpenCode {
   }
 }
 $cli = Find-OpenCode
-if (!$cli) { throw 'OpenCode Desktop or a compatible v2.4.3+ CLI is unavailable.' }
 $env:BUN_BE_BUN = '1'
-$env:XCSYNC_OPENCODE_CLI = $cli
-& $cli (Join-Path $PSScriptRoot 'xcsync.js') @args
+if ($cli) {
+  $env:XCSYNC_OPENCODE_CLI = $cli
+  & $cli (Join-Path $PSScriptRoot 'xcsync.js') @args
+} else {
+  $bun = (Get-Command bun -ErrorAction SilentlyContinue).Source
+  if (!$bun) { throw 'OpenCode Desktop, a compatible CLI, or Bun is unavailable.' }
+  & $bun (Join-Path $PSScriptRoot 'xcsync.js') @args
+}
 exit $LASTEXITCODE
 '@ | Set-Content -Encoding UTF8 $powershellLauncher
   Set-Content "$launcher.sha256" (Get-FileHash $launcher).Hash

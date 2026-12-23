@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import {
+  anthropicModelInventory,
   discover,
+  discoverModels,
   endpoint,
   inventory,
   modelInventory,
@@ -55,6 +57,31 @@ test("discovery keeps only supported metadata, including negative answers and ze
       released: 1700000000000,
       inputPrice: 0,
       outputPrice: 2,
+    },
+  });
+});
+
+test("parses Anthropic model metadata", () => {
+  expect(
+    anthropicModelInventory({
+      data: [
+        {
+          id: "claude-sonnet-5",
+          display_name: "Claude Sonnet",
+          max_tokens: 8192,
+          created_at: "2026-01-01T00:00:00Z",
+        },
+      ],
+      has_more: false,
+    }),
+  ).toEqual({
+    ids: ["claude-sonnet-5"],
+    metadata: {
+      "claude-sonnet-5": {
+        type: "chat",
+        maxOutput: 8192,
+        released: 1767225600000,
+      },
     },
   });
 });
@@ -124,6 +151,70 @@ test("sends a bearer token only to the selected endpoint", async () => {
       "Redirects",
     );
     expect(requests).toEqual(["/v1/models", "/models", "/redirect/models"]);
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("discovers native Anthropic models with required headers and pagination", async () => {
+  const requests: {
+    path: string;
+    key: string | null;
+    version: string | null;
+  }[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      const url = new URL(request.url);
+      requests.push({
+        path: url.pathname + url.search,
+        key: request.headers.get("x-api-key"),
+        version: request.headers.get("anthropic-version"),
+      });
+      if (request.headers.has("authorization"))
+        return new Response("wrong authentication", { status: 401 });
+      const after = url.searchParams.get("after_id");
+      return Response.json(
+        after
+          ? {
+              data: [{ id: "claude-b", max_tokens: 4096 }],
+              has_more: false,
+            }
+          : {
+              data: [{ id: "claude-a", max_tokens: 2048 }],
+              has_more: true,
+              last_id: "cursor-a",
+            },
+      );
+    },
+  });
+  try {
+    expect(
+      await discoverModels(
+        server.url.origin + "/v1",
+        "anthropic-key",
+        "anthropic",
+      ),
+    ).toEqual({
+      ids: ["claude-a", "claude-b"],
+      metadata: {
+        "claude-a": { type: "chat", maxOutput: 2048 },
+        "claude-b": { type: "chat", maxOutput: 4096 },
+      },
+    });
+    expect(requests).toEqual([
+      {
+        path: "/v1/models",
+        key: "anthropic-key",
+        version: "2023-06-01",
+      },
+      {
+        path: "/v1/models?after_id=cursor-a",
+        key: "anthropic-key",
+        version: "2023-06-01",
+      },
+    ]);
   } finally {
     server.stop(true);
   }

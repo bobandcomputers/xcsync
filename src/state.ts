@@ -12,6 +12,7 @@ import {
   endpoint,
   inventory,
   validID,
+  type RequestProtocol,
   type Inventory,
 } from "./discovery";
 import { metadata, record, type Metadata } from "./metadata";
@@ -23,7 +24,7 @@ export type Profile = {
   minutes: number;
   picks: string[] | null;
   modelRules?: ModelRules;
-  protocol: "chat" | "responses";
+  protocol: RequestProtocol;
   overrides?: Record<string, Metadata>;
 };
 
@@ -152,7 +153,7 @@ export function profiles(root: string, file = "profiles.json"): Profile[] {
         endpoint(p.base) !== p.base ||
         !p.credential ||
         ![0, 5, 15, 30, 60].includes(p.minutes) ||
-        !["chat", "responses"].includes(p.protocol)
+        !["chat", "responses", "anthropic"].includes(p.protocol)
       )
         throw Error();
       if (p.picks !== null) inventory(p.picks);
@@ -307,7 +308,9 @@ function validToolCheck(value: unknown): value is ToolCheck {
     (check.connection === undefined ||
       (typeof connection.base === "string" &&
         typeof connection.credential === "string" &&
-        ["chat", "responses"].includes(String(connection.protocol))))
+        ["chat", "responses", "anthropic"].includes(
+          String(connection.protocol),
+        )))
   );
 }
 

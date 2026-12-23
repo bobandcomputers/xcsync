@@ -50,7 +50,10 @@ try_opencode() {
   { [ "${2:-0}" -gt 4 ] || { [ "${2:-0}" -eq 4 ] && [ "${3:-0}" -ge 3 ]; }; } || return 1
   printf '%s\n' "$candidate"
 }
-find_opencode >/dev/null || { echo 'Install OpenCode Desktop or the OpenCode CLI first.' >&2; exit 1; }
+if ! find_opencode >/dev/null && ! command -v bun >/dev/null 2>&1; then
+  echo 'Install OpenCode Desktop, the OpenCode CLI, or Bun first.' >&2
+  exit 1
+fi
 asset=xcsync.js
 dir="$HOME/.local/bin"
 target="$dir/xcsync"
@@ -125,8 +128,12 @@ try_opencode() {
   { [ "${2:-0}" -gt 4 ] || { [ "${2:-0}" -eq 4 ] && [ "${3:-0}" -ge 3 ]; }; } || return 1
   printf '%s\n' "$candidate"
 }
-opencode=$(find_opencode) || { echo 'OpenCode Desktop or the CLI is no longer available.' >&2; exit 1; }
-exec env BUN_BE_BUN=1 XCSYNC_OPENCODE_CLI="$opencode" "$opencode" "$0.js" "$@"
+if opencode=$(find_opencode); then
+  exec env BUN_BE_BUN=1 XCSYNC_OPENCODE_CLI="$opencode" "$opencode" "$0.js" "$@"
+fi
+bun=$(command -v bun 2>/dev/null || true)
+[ -n "$bun" ] || { echo 'OpenCode Desktop, the OpenCode CLI, or Bun is no longer available.' >&2; exit 1; }
+exec env BUN_BE_BUN=1 "$bun" "$0.js" "$@"
 EOF
 install -m 644 "$tmp/$asset" "$dir/$asset"
 install -m 755 "$tmp/xcsync" "$target"

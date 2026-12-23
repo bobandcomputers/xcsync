@@ -10,4 +10,6 @@ For model reply tests, xcsync checks the provider and base URL, then sends the m
 
 Reply tests and tool verification store the API base URL, OpenCode credential ID and request protocol so xcsync can detect when the saved connection changes. Neither stores the key. Tool verification uses a temporary workspace and agent, denies other permissioned actions, and removes its probe plugin and workspace after the run.
 
+The Claude Desktop gateway listens on loopback only (`127.0.0.1`). Its configuration file stores the upstream provider key and the separate local gateway key with the same local file permissions as other xcsync state. The gateway accepts only the local Bearer key, forwards requests to the configured upstream protocol, and does not expose the upstream key to Claude Desktop. Treat the xcsync configuration directory as sensitive and exclude it from public backups and diagnostic reports.
+
 Report security issues privately through GitHub's security reporting feature when available, or contact the maintainer privately. Omit API keys, authorization headers, credential exports and private endpoints from public issues. Revoke any key you accidentally publish.

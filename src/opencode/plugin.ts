@@ -68,8 +68,10 @@ export default Plugin.define({
             ...Provider.Info.empty(id),
             name: p.name,
             package:
-              "@opencode/ai/providers/openai-compatible" +
-              (p.protocol === "responses" ? "/responses" : ""),
+              p.protocol === "anthropic"
+                ? "@opencode/ai/providers/anthropic"
+                : "@opencode/ai/providers/openai-compatible" +
+                  (p.protocol === "responses" ? "/responses" : ""),
             settings: { baseURL: p.base },
           },
           // OpenCode can generate by ID for disabled models without listing them in /models.

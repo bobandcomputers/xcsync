@@ -21,6 +21,18 @@ import { modelTable, replyLegend } from "./model-table";
 import { providerExport } from "./provider-export";
 import { doctor as runDoctor, printDoctor } from "./doctor";
 import {
+  claudeGatewaySettings,
+  claudeGatewayRoot,
+  claudeModelMasks,
+  claudeRouteID,
+  isClaudeEffort,
+  newClaudeGatewaySettings,
+  rotateClaudeGatewayToken,
+  saveClaudeGatewaySettings,
+  startClaudeGateway,
+  type ClaudeRoute,
+} from "./claude-gateway";
+import {
   describeModel,
   displayValue,
   fields,
@@ -29,6 +41,7 @@ import {
   prices,
 } from "./model-details";
 import {
+  claudeEfforts,
   efforts,
   inferType,
   modalities,
@@ -64,7 +77,7 @@ const cancel = Symbol();
 // give the CLI its anime influence without adding art or reducing readability.
 const intro = () => {
   const mark = ui.unicodeOr("✦", "*");
-  ui.intro(`${mark} xcsync ${version}  /  OpenCode ${mark}`);
+  ui.intro(`${mark} xcsync ${version}  /  OpenCode + Claude ${mark}`);
 };
 async function ask<T>(
   prompt: Promise<T | typeof ui.CANCEL_SYMBOL>,
@@ -195,11 +208,15 @@ function pickModels(
     }),
   );
 }
-async function fetchList(base: string, key: string) {
+async function fetchList(
+  base: string,
+  key: string,
+  protocol: Profile["protocol"],
+) {
   const progress = ui.spinner();
   progress.start("Checking /models");
   try {
-    const models = await discoverModels(base, key);
+    const models = await discoverModels(base, key, protocol);
     progress.stop("Model list received");
     return models;
   } catch (e) {
@@ -207,7 +224,11 @@ async function fetchList(base: string, key: string) {
     throw e;
   }
 }
-async function baseURL(root: string, all: Profile[]) {
+async function baseURL(
+  root: string,
+  all: Profile[],
+  protocol: Profile["protocol"],
+) {
   const saved = knownBases(root, all);
   if (saved.length) {
     const selected = await ask(
@@ -225,7 +246,10 @@ async function baseURL(root: string, all: Profile[]) {
     await ask(
       ui.text({
         message: "API base URL",
-        placeholder: "https://api.example.com/v1",
+        placeholder:
+          protocol === "anthropic"
+            ? "https://api.anthropic.com/v1"
+            : "https://api.example.com/v1",
         validate: (v) => {
           try {
             endpoint(v ?? "");
@@ -254,17 +278,18 @@ async function connect(root: string, all: Profile[], previous?: Profile) {
               : undefined,
       }),
     ));
-  const base = await baseURL(root, all);
-  ui.log.info(`Using ${base}/models`);
-  const key = (await keyPrompt()).trim();
-  const models = await fetchList(base, key);
-  const { ids } = models;
   const protocol =
     previous?.protocol ??
     ((await choose("Request format", {
       chat: "Chat Completions",
       responses: "Responses API",
+      anthropic: "Anthropic Messages API",
     })) as Profile["protocol"]);
+  const base = await baseURL(root, all, protocol);
+  ui.log.info(`Using ${base}/models`);
+  const key = (await keyPrompt()).trim();
+  const models = await fetchList(base, key, protocol);
+  const { ids } = models;
   const selection: ModelSelection = previous
     ? { picks: previous.picks, modelRules: previous.modelRules }
     : await selectModels(models);
@@ -326,6 +351,139 @@ async function connect(root: string, all: Profile[], previous?: Profile) {
     `Saved ${visible(profile, ids).length} models. Select ${integrationID} in OpenCode with /models.`,
   );
 }
+
+async function configureStandaloneClaude(root: string) {
+  const protocol = (await choose("Request format", {
+    chat: "Chat Completions",
+    responses: "Responses API",
+    anthropic: "Anthropic Messages API",
+  })) as Profile["protocol"];
+  const base = await baseURL(root, [], protocol);
+  ui.log.info(`Using ${base}/models`);
+  const key = (await keyPrompt()).trim();
+  const models = await fetchList(base, key, protocol);
+  const selection = await selectModels(models);
+  const chosen = visible(
+    {
+      name: "claude",
+      base,
+      credential: "local",
+      minutes: 0,
+      protocol,
+      ...selection,
+    },
+    models.ids,
+  );
+  if (!chosen.length) throw new Problem("Choose at least one available model.");
+  if (chosen.length > claudeModelMasks.length)
+    throw new Problem(
+      `Choose at most ${claudeModelMasks.length} models so each gateway route can have a distinct Anthropic mask.`,
+    );
+  const previous = claudeGatewaySettings(root);
+  const masks: Record<string, string> = {};
+  const usedMasks = new Set<string>();
+  for (const id of chosen) {
+    const options = claudeModelMasks.filter((mask) => !usedMasks.has(mask));
+    const mask = (await choose(
+      `Anthropic mask for ${id}`,
+      Object.fromEntries(options.map((value) => [value, value])),
+    )) as string;
+    masks[id] = mask;
+    usedMasks.add(mask);
+  }
+  const settings = newClaudeGatewaySettings(
+    "claude",
+    chosen,
+    previous,
+    { base, protocol, apiKey: key },
+    masks,
+  );
+  settings.defaultEffort = await ask(
+    ui.select({
+      message:
+        "Default reasoning effort (higher levels can take longer and cost more)",
+      options: claudeEfforts.map((value) => ({ value, label: value })),
+      initialValue: settings.defaultEffort,
+    }),
+  );
+  saveClaudeGatewaySettings(root, settings);
+  ui.log.success(`Saved ${chosen.length} Claude Desktop model(s).`);
+  ui.log.info("Run xcsync claude to start the local gateway.");
+}
+
+async function runClaude(root: string) {
+  const settings = claudeGatewaySettings(root);
+  if (!settings)
+    throw new Problem(
+      "Run xcsync claude configure to choose a provider and models first.",
+    );
+  if (!settings.base || !settings.protocol || !settings.apiKey)
+    throw new Problem(
+      "Run xcsync claude configure to save its provider connection.",
+    );
+  const profile = {
+    name: settings.profile,
+    base: settings.base,
+    protocol: settings.protocol,
+  };
+  const used = new Set<string>();
+  const routes: ClaudeRoute[] = settings.models.map((upstreamID) => {
+    const id = claudeRouteID(upstreamID, settings.modelMasks?.[upstreamID]);
+    if (used.has(id))
+      throw new Problem(
+        "Each Claude Desktop model needs a unique Anthropic mask. Run xcsync claude configure again.",
+      );
+    used.add(id);
+    return {
+      profile,
+      apiKey: settings.apiKey!,
+      id,
+      upstreamID,
+      defaultEffort: settings.defaultEffort,
+    };
+  });
+  await startClaudeGateway(settings, routes);
+}
+
+function rotateClaudeToken(root: string) {
+  const settings = claudeGatewaySettings(root);
+  if (!settings)
+    throw new Problem("Run xcsync claude configure before rotating its key.");
+  const next = rotateClaudeGatewayToken(root, settings);
+  console.log(`New Claude Desktop gateway API key: ${next.token}`);
+  console.log("Restart xcsync claude and update the key in Claude Desktop.");
+}
+
+function claudeCommand(options: string[]) {
+  const root = claudeGatewayRoot();
+  const [action, effort] = options;
+  if (!options.length) return runClaude(root);
+  if (options.length === 1 && action === "configure")
+    return configureStandaloneClaude(root);
+  if (options.length === 1 && action === "rotate-token")
+    return rotateClaudeToken(root);
+  if (
+    action !== "effort" ||
+    options.length > 2 ||
+    (effort !== undefined && !isClaudeEffort(effort))
+  ) {
+    process.exitCode = 2;
+    return console.log(
+      `Usage: xcsync claude [configure|rotate-token|effort [${claudeEfforts.join("|")}]]`,
+    );
+  }
+  const settings = claudeGatewaySettings(root);
+  if (!settings) throw new Problem("Run xcsync claude configure first.");
+  if (effort === undefined) {
+    console.log(`Default reasoning effort: ${settings.defaultEffort}`);
+    return console.log(`Available levels: ${claudeEfforts.join(", ")}`);
+  }
+  saveClaudeGatewaySettings(root, { ...settings, defaultEffort: effort });
+  console.log(
+    `Saved default reasoning effort: ${effort}. Restart xcsync claude to apply it.`,
+  );
+}
+
 type SyncResult = {
   name: string;
   enabled: number;
@@ -353,7 +511,11 @@ async function sync(root: string, all: Profile[], json = false) {
   const results = await mapLimit(all, 3, async (p): Promise<SyncResult> => {
     const old = cached(root, p);
     try {
-      const models = await discoverModels(p.base, providerKey(p, accounts));
+      const models = await discoverModels(
+        p.base,
+        providerKey(p, accounts),
+        p.protocol,
+      );
       const { ids } = models;
       saveCatalog(root, p, models);
       const added = ids.filter((id) => !old?.ids.includes(id));
@@ -918,6 +1080,7 @@ async function main() {
       : undefined;
   if (["--version", "-v"].includes(command ?? ""))
     return console.log(`xcsync ${version}`);
+  if (command === "claude") return claudeCommand(options);
   if (command === "defaults") {
     const [mode] = options;
     if (
@@ -951,6 +1114,9 @@ async function main() {
       `xcsync ${version}
 
 Run xcsync for the wizard.
+  claude      Run the Claude Desktop gateway
+              Add configure to choose models; rotate-token changes its key
+              Add effort [${claudeEfforts.join("|")}] to view or set the default
   providers   Choose models, test replies and manage providers
   models      List cached models, last reply tests and providers
   sync        Fetch model lists and metadata
@@ -1059,12 +1225,19 @@ Add --json to doctor, export, models, status or sync for machine-readable output
             configure: "Add provider",
             export: "Export provider and API key",
             restore: "Restore preferences",
+            claude: "Configure Claude Desktop gateway",
             exit: "Exit",
           }
-        : { configure: "Begin provider setup", exit: "Exit" },
+        : {
+            configure: "Begin OpenCode provider setup",
+            claude: "Configure Claude Desktop gateway",
+            exit: "Exit",
+          },
     ));
   if (action === "exit") return;
   if (action === "configure") return connect(root, all);
+  if (action === "claude")
+    return configureStandaloneClaude(claudeGatewayRoot());
   if (!all.length) throw new Problem("Run xcsync configure first.");
   if (action === "defaults") return changeDefaults(root, all, !showDefaults);
   if (action === "export") {

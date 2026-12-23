@@ -17,15 +17,8 @@ export const modalities = [
   "pdf",
   "embedding",
 ];
-export const efforts = [
-  "none",
-  "minimal",
-  "low",
-  "medium",
-  "high",
-  "xhigh",
-  "max",
-];
+export const claudeEfforts = ["low", "medium", "high", "xhigh", "max"] as const;
+export const efforts = ["none", "minimal", ...claudeEfforts];
 
 export type Metadata = {
   type?: ModelType;

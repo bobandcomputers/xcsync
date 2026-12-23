@@ -4,13 +4,13 @@
 
 فارسی | <span dir="ltr">[English](README.en.md)</span>
 
-<span dir="ltr">xcsync</span> فهرست مدل‌ها و قابلیت‌های آن‌ها را در <span dir="ltr">OpenCode</span> به‌روز نگه می‌دارد. اگر مدلی موقتاً از فهرست حذف شود و دوباره برگردد، انتخاب و تنظیمات اختصاصی شما برای آن مدل حفظ می‌شود.
+<span dir="ltr">xcsync</span> فهرست مدل‌ها و قابلیت‌های آن‌ها را در <span dir="ltr">OpenCode</span> به‌روز نگه می‌دارد و می‌تواند همان اتصال‌های ذخیره‌شدهٔ مدل را در <span dir="ltr">Claude Desktop</span> هم ارائه کند. اگر مدلی موقتاً از فهرست حذف شود و دوباره برگردد، انتخاب و تنظیمات اختصاصی شما برای آن مدل حفظ می‌شود.
 
-به <span dir="ltr">[OpenCode](https://opencode.ai/docs/)</span> نسخهٔ <span dir="ltr">2.4.3</span> یا جدیدتر و نشانی و کلید <span dir="ltr">API</span> یک سرویس سازگار با <span dir="ltr">OpenAI</span> نیاز دارید. در لینوکس و ویندوز، <span dir="ltr">xcsync</span> می‌تواند از خط فرمان مستقل یا خط فرمان داخلی برنامهٔ دسکتاپ استفاده کند.
+برای استفاده از <span dir="ltr">OpenCode</span>، به <span dir="ltr">[OpenCode](https://opencode.ai/docs/)</span> نسخهٔ <span dir="ltr">2.4.3</span> یا جدیدتر و نشانی و کلید <span dir="ltr">API</span> یک سرویس سازگار با <span dir="ltr">OpenAI</span> یا <span dir="ltr">Anthropic</span> نیاز دارید. برای استفاده فقط با <span dir="ltr">Claude Desktop</span>، <span dir="ltr">xcsync</span> به <span dir="ltr">Bun</span> و نشانی و کلید <span dir="ltr">API</span> نیاز دارد. در لینوکس و ویندوز، <span dir="ltr">xcsync</span> می‌تواند از خط فرمان مستقل یا خط فرمان داخلی برنامهٔ دسکتاپ استفاده کند.
 
 ## نصب
 
-ابتدا برنامهٔ دسکتاپ یا خط فرمان مستقل <span dir="ltr">OpenCode</span> را نصب کنید. سپس در ویندوز <span dir="ltr">PowerShell</span> و در لینوکس ترمینال را باز کنید. دستور مربوط به سیستم خود را کپی کنید، در همان پنجره بچسبانید و <span dir="ltr">Enter</span> را بزنید.
+برای پشتیبانی از <span dir="ltr">OpenCode</span> ابتدا برنامهٔ دسکتاپ یا خط فرمان مستقل آن را نصب کنید. اگر فقط از <span dir="ltr">Claude Desktop</span> استفاده می‌کنید، نصب <span dir="ltr">Bun</span> کافی است. سپس در ویندوز <span dir="ltr">PowerShell</span> و در لینوکس ترمینال را باز کنید. دستور مربوط به سیستم خود را کپی کنید، در همان پنجره بچسبانید و <span dir="ltr">Enter</span> را بزنید.
 
 **لینوکس**
 
@@ -46,10 +46,64 @@ xcsync configure
 
 1. گزینهٔ <span dir="ltr">OpenCode</span> را انتخاب کنید و نام کوتاهی مثل <span dir="ltr"><code>work</code></span> برای حساب بگذارید.
 2. نشانی پایهٔ <span dir="ltr">API</span> قبلی را انتخاب کنید یا نشانی تازه‌ای وارد کنید. نشانی را بررسی کنید و بعد کلید را وارد کنید. نشانی‌ها برای راه‌اندازی بعدی ذخیره می‌شوند.
-3. طبق راهنمای سرویس، نوع درخواست را انتخاب کنید. مدل‌ها را انتخاب یا با الگوهای شناسه فیلتر کنید، زمان‌بندی به‌روزرسانی را مشخص و تنظیمات را ذخیره کنید.
+3. طبق راهنمای سرویس، یکی از قالب‌های <span dir="ltr">Chat Completions</span>، <span dir="ltr">Responses API</span> یا <span dir="ltr">Anthropic Messages</span> را انتخاب کنید. مدل‌ها را انتخاب یا با الگوهای شناسه فیلتر کنید، زمان‌بندی به‌روزرسانی را مشخص و تنظیمات را ذخیره کنید.
 4. **داخل <span dir="ltr">OpenCode</span>** دستور <span dir="ltr"><code>/models</code></span> را اجرا کنید و از فهرست مدل‌های حسابتان یکی را انتخاب کنید.
 
 اگر مدل‌ها را نمی‌بینید، چند ثانیه صبر کنید و در <span dir="ltr">OpenCode</span> دستور <span dir="ltr"><code>/reload</code></span> را اجرا کنید.
+
+## استفاده با <span dir="ltr">Claude Desktop</span>
+
+<span dir="ltr">xcsync</span> می‌تواند یک درگاه محلی سازگار با رابط <span dir="ltr">Anthropic</span> برای <span dir="ltr">Claude Desktop</span> اجرا کند. این همان روش کلی <span dir="ltr">9Router</span> است، با این تفاوت که درگاه فقط روی رایانهٔ شما فعال است و درخواست‌ها را مستقیم به ارائه‌دهنده‌ای که انتخاب می‌کنید می‌فرستد.
+
+یک بار راه‌اندازی کنید:
+
+<div dir="ltr">
+
+```sh
+xcsync claude configure
+```
+
+</div>
+
+قالب رابط، نشانی پایه، کلید <span dir="ltr">API</span>، مدل‌ها و برای هر مدل یک نام مستعار دقیق از <span dir="ltr">Anthropic</span> را انتخاب کنید. گزینه‌هایی مانند <span dir="ltr"><code>claude-sonnet-5</code></span>، <span dir="ltr"><code>claude-opus-5</code></span> و <span dir="ltr"><code>claude-haiku-5</code></span> ارائه می‌شوند. سپس درگاه را اجرا کنید:
+
+<div dir="ltr">
+
+```sh
+xcsync claude
+```
+
+</div>
+
+هنگام استفاده از <span dir="ltr">Claude Desktop</span> این پنجره را باز بگذارید. در <span dir="ltr">Claude Desktop</span> به مسیر <span dir="ltr"><strong>Developer &gt; Configure Third-Party Inference…</strong></span> بروید، گزینهٔ <span dir="ltr"><strong>Gateway</strong></span> را انتخاب کنید و این مقادیر را وارد کنید:
+
+| فیلد <span dir="ltr">Claude Desktop</span> | مقدار                                                                 |
+| ------------------------------------------ | --------------------------------------------------------------------- |
+| <span dir="ltr">Gateway base URL</span>    | <span dir="ltr"><code>http://127.0.0.1:43183</code></span>            |
+| <span dir="ltr">Gateway API key</span>     | کلیدی که <span dir="ltr"><code>xcsync claude</code></span> چاپ می‌کند |
+| <span dir="ltr">Gateway auth scheme</span> | <span dir="ltr"><code>Bearer</code></span>                            |
+| <span dir="ltr">Credential kind</span>     | <span dir="ltr"><code>Static API key</code></span>                    |
+
+نشانی نباید شامل <span dir="ltr"><code>/v1</code></span> باشد؛ خود <span dir="ltr">Claude Desktop</span> این مسیر را اضافه می‌کند. تنظیمات را اعمال کنید، <span dir="ltr">Claude Desktop</span> را کاملاً ببندید و دوباره باز کنید. مدل‌های انتخاب‌شده در <span dir="ltr">xcsync</span> با همان نام‌های دقیق <span dir="ltr">Anthropic</span> که انتخاب کرده‌اید در فهرست <span dir="ltr">Claude Desktop</span> دیده می‌شوند. مثلاً می‌توانید مدل <span dir="ltr"><code>gpt-6.3-astra</code></span> را با نام <span dir="ltr"><code>claude-sonnet-5</code></span> نمایش دهید؛ درخواست‌ها همچنان با شناسهٔ دقیق مدل اصلی، یعنی <span dir="ltr"><code>gpt-6.3-astra</code></span>، ارسال می‌شوند.
+
+درگاه برای ارائه‌دهنده‌های بومی <span dir="ltr">Anthropic</span> مستقیماً کار می‌کند و درخواست‌های <span dir="ltr">Chat Completions</span> یا <span dir="ltr">Responses API</span> را ترجمه می‌کند. کلید محلی از کلید ارائه‌دهنده جداست. برای تعویض کلید محلی، <span dir="ltr"><code>xcsync claude rotate-token</code></span> را اجرا کنید، کلید تازه را در <span dir="ltr">Claude Desktop</span> وارد کنید و درگاه را دوباره اجرا کنید.
+
+### سطح استدلال
+
+درگاه سطوح <span dir="ltr"><code>low</code></span>، <span dir="ltr"><code>medium</code></span>، <span dir="ltr"><code>high</code></span>، <span dir="ltr"><code>xhigh</code></span> و <span dir="ltr"><code>max</code></span> را ارائه می‌کند. مقدار پیش‌فرض ذخیره‌شده <span dir="ltr"><code>max</code></span> است، حتی وقتی فهرست مدل ارائه‌دهنده اطلاعاتی دربارهٔ استدلال نداشته باشد. مقدار فعلی را ببینید یا تغییر دهید:
+
+<div dir="ltr">
+
+```sh
+xcsync claude effort
+xcsync claude effort max
+```
+
+</div>
+
+مقدار صریح <span dir="ltr"><code>output_config.effort</code></span> بر مقدار پیش‌فرض اولویت دارد. درگاه این مقدار را برای <span dir="ltr">Chat Completions</span> در <span dir="ltr"><code>reasoning_effort</code></span>، برای <span dir="ltr">Responses API</span> در <span dir="ltr"><code>reasoning.effort</code></span> همراه با <span dir="ltr"><code>summary: "auto"</code></span>، و برای ارائه‌دهندهٔ بومی <span dir="ltr">Anthropic</span> در تفکر تطبیقی و <span dir="ltr"><code>output_config.effort</code></span> می‌فرستد. مقادیر <span dir="ltr"><code>none</code></span> و <span dir="ltr"><code>minimal</code></span> برای سرویس‌های سازگار با <span dir="ltr">OpenAI</span> پذیرفته و همان‌طور ارسال می‌شوند.
+
+درخواست‌های قدیمی با <span dir="ltr"><code>thinking.type: "enabled"</code></span> و <span dir="ltr"><code>budget_tokens</code></span> برای ارائه‌دهنده‌های سازگار با <span dir="ltr">OpenAI</span> به یک سطح استدلال تبدیل می‌شوند. سقف توکن خروجی درخواست تغییر نمی‌کند، چون توکن‌های استدلال نیز در سقف ارائه‌دهنده حساب می‌شوند. مقدار پشتیبانی‌نشده، رد شدن درخواست توسط ارائه‌دهنده، خطای شبکه یا پایان مهلت ده‌دقیقه‌ای با خطا گزارش می‌شود. درگاه هر تولید را فقط یک بار امتحان می‌کند، سطح انتخاب‌شده را بی‌صدا تغییر نمی‌دهد و تولید دیرشده یا ناموفق را دوباره ارسال نمی‌کند.
 
 ## انتخاب مدل‌های قابل نمایش در <span dir="ltr"><code>/models</code></span>
 
@@ -109,6 +163,10 @@ xcsync configure
 | <span dir="ltr"><code>xcsync defaults</code></span>                | نمایش تنظیم فهرست مدل‌ها؛ با `hide` فقط مدل‌های خودتان و با `show` مدل‌های دیگر را هم ببینید   |
 | <span dir="ltr"><code>xcsync status</code></span>                  | نمایش تنظیم فهرست مدل‌ها، تعداد مدل‌های فعال، زمان همگام‌سازی، نتیجهٔ بررسی ابزارها و خطاها     |
 | <span dir="ltr"><code>xcsync configure</code></span>               | افزودن ارائه‌دهنده                                                                             |
+| <span dir="ltr"><code>xcsync claude configure</code></span>        | انتخاب ارائه‌دهنده و مدل‌ها برای <span dir="ltr">Claude Desktop</span>                         |
+| <span dir="ltr"><code>xcsync claude</code></span>                  | اجرای درگاه محلی <span dir="ltr">Claude Desktop</span>                                         |
+| <span dir="ltr"><code>xcsync claude rotate-token</code></span>     | تعویض کلید محلی درگاه <span dir="ltr">Claude Desktop</span>                                    |
+| <span dir="ltr"><code>xcsync claude effort [level]</code></span>   | نمایش یا تغییر سطح استدلال ذخیره‌شده                                                           |
 | <span dir="ltr"><code>xcsync export &lt;provider&gt;</code></span> | خروجی JSON از اطلاعات ارائه‌دهنده و کلید API آن                                                |
 | <span dir="ltr"><code>xcsync doctor</code></span>                  | بررسی فایل اجرایی، مسیر تنظیمات، افزونه، سرویس و ثبت مدل‌ها در <span dir="ltr">OpenCode</span> |
 | <span dir="ltr"><code>xcsync restore</code></span>                 | بازگرداندن انتخاب مدل‌ها، تنظیمات اختصاصی و فاصلهٔ همگام‌سازی قبلی                              |
@@ -123,11 +181,11 @@ xcsync configure
 <details>
 <summary>سازگاری، رفع مشکل و جزئیات فنی</summary>
 
-ویندوز و لینوکس با <span dir="ltr">glibc</span> روی <span dir="ltr">x64</span> و <span dir="ltr">ARM64</span> پشتیبانی می‌شوند. <span dir="ltr">xcsync</span> می‌تواند از خط فرمان همراه نصب‌کنندهٔ ویندوز، بسته‌های دسکتاپ لینوکس یا <span dir="ltr">AppImage</span> متصل استفاده کند. هنگام استفاده از <span dir="ltr">AppImage</span>، برنامه را باز نگه دارید. در این نصب‌ها، خط فرمان جداگانه لازم نیست. خط فرمان مستقل که مستقیم یا با <span dir="ltr">npm</span> نصب شده هم کار می‌کند. در ویندوز، اگر فایل قدیمی <span dir="ltr"><code>xcsync.exe</code></span> را دارید، پیش از نصب آن را حذف کنید.
+ویندوز و لینوکس با <span dir="ltr">glibc</span> روی <span dir="ltr">x64</span> و <span dir="ltr">ARM64</span> پشتیبانی می‌شوند. <span dir="ltr">xcsync</span> می‌تواند از خط فرمان همراه نصب‌کنندهٔ ویندوز، بسته‌های دسکتاپ لینوکس یا <span dir="ltr">AppImage</span> متصل استفاده کند. هنگام استفاده از <span dir="ltr">AppImage</span>، برنامه را باز نگه دارید. در این نصب‌ها، خط فرمان جداگانه لازم نیست. خط فرمان مستقل که مستقیم یا با <span dir="ltr">npm</span> نصب شده هم کار می‌کند. اگر فقط از درگاه <span dir="ltr">Claude Desktop</span> استفاده می‌کنید، <span dir="ltr">Bun</span> می‌تواند <span dir="ltr">xcsync</span> را اجرا کند. در ویندوز، اگر فایل قدیمی <span dir="ltr"><code>xcsync.exe</code></span> را دارید، پیش از نصب آن را حذف کنید.
 
 وقتی افزونهٔ <span dir="ltr">OpenCode</span> فعال است، فهرست مدل‌ها هر ۵، ۱۵، ۳۰ یا ۶۰ دقیقه به‌روز می‌شود. پس از راه‌اندازی می‌توانید از <span dir="ltr">xcsync</span> خارج شوید. در حالت دستی، <span dir="ltr">xcsync</span> فقط هنگام راه‌اندازی، تعویض کلید یا اجرای <span dir="ltr"><code>xcsync sync</code></span> فهرست را می‌گیرد. همگام‌سازی هم‌زمان حداکثر سه ارائه‌دهنده را بررسی می‌کند. خطاهای شبکه و پاسخ‌های <span dir="ltr">HTTP 408</span>، <span dir="ltr">425</span>، <span dir="ltr">429</span> و <span dir="ltr">5xx</span> حداکثر سه بار امتحان می‌شوند. زمان <span dir="ltr"><code>Retry-After</code></span> تا ۱۰ ثانیه رعایت می‌شود؛ انتظار طولانی‌تر به همگام‌سازی زمان‌بندی‌شدهٔ بعدی موکول می‌شود. اگر همگام‌سازی شکست بخورد، فهرست موفق قبلی حفظ و قدیمی علامت‌گذاری می‌شود و ابزار خط فرمان با کد خروج غیرصفر پایان می‌یابد.
 
-برای دریافت فهرست مدل‌ها، <span dir="ltr">xcsync</span> با احراز هویت <span dir="ltr">Bearer</span> یک درخواست <span dir="ltr"><code>GET</code></span> به نشانی پایه به‌اضافهٔ <span dir="ltr"><code>/models</code></span> می‌فرستد. پاسخ باید فهرست کامل مدل‌ها باشد، مانند <span dir="ltr"><code>{"data":[{"id":"org/model"}]}</code></span>. همگام‌سازی دستی و خودکار فقط فهرست مدل‌ها را می‌گیرند. گزینهٔ <span dir="ltr"><strong>Test model replies</strong></span> از طریق <span dir="ltr"><code>experimental.generate.text</code></span> در <span dir="ltr">OpenCode</span> و با قالب درخواستی که برای ارائه‌دهنده انتخاب کرده‌اید، پاسخ مدل‌ها را آزمایش می‌کند. گزینهٔ <span dir="ltr"><strong>Verify tool calling</strong></span> فایل اجرایی حل‌شدهٔ <span dir="ltr">OpenCode</span> را با افزونهٔ آزمایشی موقت اجرا می‌کند تا همان مبدل ارائه‌دهنده‌ای را بررسی کند که Desktop و CLI مستقل استفاده می‌کنند.
+برای سرویس‌های سازگار با <span dir="ltr">OpenAI</span>، دریافت فهرست مدل‌ها با احراز هویت <span dir="ltr">Bearer</span> و درخواست <span dir="ltr"><code>GET</code></span> به نشانی پایه به‌اضافهٔ <span dir="ltr"><code>/models</code></span> انجام می‌شود. برای <span dir="ltr">Anthropic</span>، <span dir="ltr">xcsync</span> از سرآیندهای <span dir="ltr"><code>x-api-key</code></span> و <span dir="ltr"><code>anthropic-version</code></span> استفاده می‌کند و صفحه‌های فهرست مدل را دنبال می‌کند. همگام‌سازی دستی و خودکار فقط فهرست مدل‌ها را می‌گیرند. گزینهٔ <span dir="ltr"><strong>Test model replies</strong></span> از طریق <span dir="ltr"><code>experimental.generate.text</code></span> در <span dir="ltr">OpenCode</span> و با قالب درخواستی که برای ارائه‌دهنده انتخاب کرده‌اید، پاسخ مدل‌ها را آزمایش می‌کند. گزینهٔ <span dir="ltr"><strong>Verify tool calling</strong></span> فایل اجرایی حل‌شدهٔ <span dir="ltr">OpenCode</span> را با افزونهٔ آزمایشی موقت اجرا می‌کند تا همان مبدل ارائه‌دهنده‌ای را بررسی کند که Desktop و CLI مستقل استفاده می‌کنند.
 
 ### تشخیص قابلیت‌های مدل
 
@@ -135,11 +193,13 @@ xcsync configure
 
 افزونه برخی پیشوندهای شناخته‌شده، پسوند نسخه‌های رایگان و تفاوت در نگارش نسخهٔ <span dir="ltr">Claude</span> را تشخیص می‌دهد. مثلاً برای <span dir="ltr"><code>openai/gpt-6.3-astra-free</code></span> می‌تواند از مشخصات <span dir="ltr"><code>gpt-6.3-astra</code></span> و برای <span dir="ltr"><code>anthropic/claude-opus-5.5</code></span> از مشخصات <span dir="ltr"><code>claude-opus-5-5</code></span> استفاده کند. در هر درخواست، شناسهٔ کامل مدل نزد ارائه‌دهنده ارسال می‌شود. افزونه از حساب‌های <span dir="ltr"><code>xcsync-*</code></span> به‌عنوان الگو استفاده نمی‌کند و سرآیندها یا بدنهٔ درخواست ارائه‌دهندگان دیگر را کپی نمی‌کند.
 
-برچسب <span dir="ltr"><code>inferred</code></span> یعنی افزونه مقدار را از روی نام، خروجی یا نوع مدل تشخیص داده است. مدل‌های تولید تصویر و ویدئو، تعبیه‌سازی، تولید صدا و تبدیل گفتار به متن، پشتیبانی از ابزار را از مدل‌های گفت‌وگویی به ارث نمی‌برند. مدلی که تصویر می‌پذیرد همچنان می‌تواند مدل گفت‌وگویی باشد. تغییر نوع مدل، سرویس تازه‌ای به حساب شما اضافه نمی‌کند. افزونه از همان رابط <span dir="ltr">Chat Completions</span> یا <span dir="ltr">Responses</span> که انتخاب کرده‌اید استفاده می‌کند.
+برچسب <span dir="ltr"><code>inferred</code></span> یعنی افزونه مقدار را از روی نام، خروجی یا نوع مدل تشخیص داده است. مدل‌های تولید تصویر و ویدئو، تعبیه‌سازی، تولید صدا و تبدیل گفتار به متن، پشتیبانی از ابزار را از مدل‌های گفت‌وگویی به ارث نمی‌برند. مدلی که تصویر می‌پذیرد همچنان می‌تواند مدل گفت‌وگویی باشد. تغییر نوع مدل، سرویس تازه‌ای به حساب شما اضافه نمی‌کند. افزونه از همان رابط <span dir="ltr">Chat Completions</span>، <span dir="ltr">Responses</span> یا <span dir="ltr">Anthropic Messages</span> که انتخاب کرده‌اید استفاده می‌کند.
 
 افزونه پشتیبانی از ابزار، قالب‌های ورودی و خروجی، دما، محدودیت‌ها، خانواده و تاریخ انتشار مدل و سطوح سازگار استدلال را در <span dir="ltr">OpenCode</span> ثبت می‌کند. در جزئیات مدل، وضعیت استدلال و خروجی ساختاریافته را هم در صورت وجود می‌بینید. واحد قیمت، دلار آمریکا به ازای یک میلیون توکن است. افزونه قیمت‌های هر توکن در <span dir="ltr"><code>pricing.prompt</code></span> و <span dir="ltr"><code>pricing.completion</code></span> را به این واحد تبدیل می‌کند و فقط در صورت وجود هر دو قیمت ورودی و خروجی، هزینه را ثبت می‌کند. قیمت از ارائه‌دهندهٔ دیگری کپی نمی‌شود.
 
-اگر نشانی پاسخ ندهد، خطا برگرداند یا فهرستی خالی یا نامعتبر بفرستد، <span dir="ltr">xcsync</span> آخرین فهرست موفق را نگه می‌دارد. فرمان <span dir="ltr"><code>xcsync status</code></span> قدیمی بودن فهرست و آخرین خطا را نشان می‌دهد. برای خطای <span dir="ltr">HTTP 401</span> یا <span dir="ltr">403</span>، مجوز حساب را بررسی کنید یا کلید را عوض کنید. برای خطای <span dir="ltr">404</span>، بررسی کنید نشانی پایه مسیر درست، مثلاً <span dir="ltr"><code>/v1</code></span> را داشته باشد. به‌جز آزمایش روی دستگاه خودتان، از <span dir="ltr">HTTPS</span> استفاده کنید. تغییرمسیرهای <span dir="ltr">HTTP</span> و فهرست‌های صفحه‌بندی‌شده پشتیبانی نمی‌شوند.
+اگر نشانی پاسخ ندهد، خطا برگرداند یا فهرستی خالی یا نامعتبر بفرستد، <span dir="ltr">xcsync</span> آخرین فهرست موفق را نگه می‌دارد. فرمان <span dir="ltr"><code>xcsync status</code></span> قدیمی بودن فهرست و آخرین خطا را نشان می‌دهد. برای خطای <span dir="ltr">HTTP 401</span> یا <span dir="ltr">403</span>، مجوز حساب را بررسی کنید یا کلید را عوض کنید. برای خطای <span dir="ltr">404</span>، بررسی کنید نشانی پایه مسیر درست، مثلاً <span dir="ltr"><code>/v1</code></span> را داشته باشد. به‌جز آزمایش روی دستگاه خودتان، از <span dir="ltr">HTTPS</span> استفاده کنید. تغییرمسیرهای <span dir="ltr">HTTP</span> پشتیبانی نمی‌شوند؛ صفحه‌های فهرست <span dir="ltr">Anthropic</span> دنبال می‌شوند.
+
+درگاه <span dir="ltr">Claude Desktop</span> فقط روی <span dir="ltr"><code>127.0.0.1</code></span> گوش می‌دهد. درگاه کلید محلی را از <span dir="ltr">Claude Desktop</span> می‌گیرد و کلید ارائه‌دهنده را از طریق درگاه آشکار نمی‌کند. فایل تنظیمات درگاه هر دو کلید را در خود دارد؛ از پوشهٔ تنظیمات <span dir="ltr">xcsync</span> محافظت کنید و آن را در پشتیبان یا گزارش عمومی قرار ندهید. درگاه متن درخواست‌ها و پاسخ مدل‌ها را به ارائه‌دهندهٔ انتخاب‌شده می‌فرستد.
 
 ### ذخیره‌سازی و حذف
 
