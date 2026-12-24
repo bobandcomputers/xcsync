@@ -91,7 +91,7 @@ This filter leaves accounts and provider settings in place. OpenCode may still a
 
 Run `xcsync models` or choose **List models by provider**. The table lists each cached model once, with the most widely shared models first. The last two columns show the number of providers and their names, separated by commas.
 
-**Last active** shows the latest completed **Test model replies** result across the providers listed for that model: ✅ active, ❌ not active, ⚪ unchecked. When there is room, the emoji is followed by the local date and time of that test. The legend below the table explains the emoji. To see one provider's result, open **Manage providers**, select the provider and choose **List all models**. That view separates enabled and disabled models and still shows every provider offering each model.
+**Last active** shows the latest completed reply test result across the providers listed for that model: ✅ active, ❌ not active, ⚪ unchecked. When there is room, the emoji is followed by the local date and time of that test. The legend below the table explains the emoji. To see one provider's result, open **Manage providers**, select the provider and choose **List all models**. That view separates enabled and disabled models and still shows every provider offering each model.
 
 Listing models reads the local cache and sends no test requests. Results start out unchecked because earlier versions didn't save reply tests. Each provider's history is tied to its OpenCode account, base URL and request format. Changing any of these starts a new history. xcsync saves the result and test time, without reply text or error messages. Sync and tool verification leave reply results alone. `xcsync models --json` includes `lastCheck` with the provider, status and time in Unix milliseconds, or `null` if unchecked.
 
@@ -110,9 +110,11 @@ OpenCode picks up edits within a few seconds. Syncing, changing your model selec
 <details>
 <summary>Test model replies</summary>
 
-Run `xcsync providers`, select a provider and choose **Test model replies**. The test includes only chat models that accept and return text. You can test enabled models, all eligible models or a selection by name. This leaves your saved selection alone and creates no OpenCode chats.
+To compare providers, choose **Reply check by model** just below **Manage providers** in the main menu, or run `xcsync replies`. Search for one model ID. Models with the most eligible providers appear first. Review the provider names and request count before confirming. Each provider that offers that exact ID with text input and output gets one greeting, even if the model is hidden from `/models`.
 
-Once you confirm, OpenCode uses your account with that provider to ask each model to say hello. You’ll see the reply and response time, or an error if the model returns no text or takes longer than 60 seconds. Your provider may charge for each request. Press `Ctrl+C` to stop. A successful reply confirms text generation only.
+To test several models on one provider, run `xcsync providers`, select a provider and choose **Test model replies**. You can test enabled models, all eligible models or a selection by name.
+
+Both checks use chat models that accept and return text. They leave your saved selection alone and create no OpenCode chats. Once you confirm, OpenCode asks the model to say hello. You’ll see each reply and response time, or an error if the model returns no text or takes longer than 60 seconds. Your provider may charge for each request. Press `Ctrl+C` to stop. A successful reply confirms text generation only.
 
 </details>
 
@@ -132,6 +134,7 @@ The check runs in a temporary workspace with a temporary agent that denies other
 | ------------------------------ | ----------------------------------------------------------------------------------------- |
 | `xcsync`                       | Opens the wizard                                                                          |
 | `xcsync providers`             | Chooses models, inspects capabilities, tests replies and manages accounts                 |
+| `xcsync replies`               | Tests one model across providers in the wizard                                            |
 | `xcsync models`                | Lists cached models, last reply test results, provider counts and provider names          |
 | `xcsync sync`                  | Reports added (`+`), missing (`-`) and metadata-only (`~`) changes                        |
 | `xcsync defaults`              | Shows the picker setting. Add `hide` for xcsync only or `show` to include other providers |
@@ -161,7 +164,7 @@ Windows and Linux (glibc) support x64 and ARM64. xcsync can use the CLI bundled 
 
 While the OpenCode plugin is loaded, it refreshes every 5, 15, 30 or 60 minutes. You can exit xcsync after setup. Manual mode fetches the list during setup, after a key replacement, or when you run `xcsync sync`. Sync checks up to three providers at a time. Network errors and HTTP 408, 425, 429 and 5xx responses get up to three attempts; `Retry-After` is honored for waits of up to 10 seconds. Longer waits are left for the next scheduled sync. A failed sync returns a nonzero exit code and marks the last successful catalog as stale.
 
-OpenAI-compatible discovery sends a bearer-authenticated `GET` to the base URL plus `/models` and expects a complete list such as `{"data":[{"id":"org/model"}]}`. Anthropic discovery uses `x-api-key`, the required `anthropic-version` header, and follows model-list pagination. Sync and automatic refresh only fetch model lists. **Test model replies** uses OpenCode’s stateless `experimental.generate.text` API with the provider’s configured request format. **Verify tool calling** runs the resolved OpenCode CLI with a temporary probe plugin, so it exercises the same provider adapter used by Desktop and the standalone CLI. The saved result is shown by inspection immediately; OpenCode may still need `/reload` before its live model metadata changes.
+OpenAI-compatible discovery sends a bearer-authenticated `GET` to the base URL plus `/models` and expects a complete list such as `{"data":[{"id":"org/model"}]}`. Anthropic discovery uses `x-api-key`, the required `anthropic-version` header, and follows model-list pagination. Sync and automatic refresh only fetch model lists. Both reply checks use OpenCode’s stateless `experimental.generate.text` API with the provider’s configured request format. **Verify tool calling** runs the resolved OpenCode CLI with a temporary probe plugin, so it exercises the same provider adapter used by Desktop and the standalone CLI. The saved result is shown by inspection immediately; OpenCode may still need `/reload` before its live model metadata changes.
 
 ### How xcsync resolves capabilities
 

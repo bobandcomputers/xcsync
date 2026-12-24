@@ -16,7 +16,11 @@ import {
 import { uninstall } from "./opencode/uninstall";
 import { checkModel } from "./model-check";
 import { checkToolCalling } from "./tool-check";
-import { modelsByProvider, providerModelRows } from "./model-list";
+import {
+  modelsByProvider,
+  providerModelRows,
+  textModelIDs,
+} from "./model-list";
 import { modelTable, replyLegend } from "./model-table";
 import { providerExport } from "./provider-export";
 import { doctor as runDoctor, printDoctor } from "./doctor";
@@ -47,7 +51,6 @@ import {
   modalities,
   modelTypes,
   outputType,
-  supportsTextReply,
   type Metadata,
 } from "./metadata";
 import {
@@ -630,7 +633,7 @@ function terminalColumns() {
 
 function listModels(root: string, all: Profile[], json = false) {
   const sources = modelSources(root, all);
-  const models = modelsByProvider(sources);
+  const models = modelsByProvider(sources, json ? "name" : "providerCount");
   if (sources.some((source) => source.error)) process.exitCode = 1;
   if (json) {
     console.log(
@@ -656,7 +659,6 @@ function listModels(root: string, all: Profile[], json = false) {
     const shared = models.filter((model) => model.providerCount > 1).length;
     const summary = `${models.length} ${models.length === 1 ? "model" : "models"}  ·  ${all.length} ${all.length === 1 ? "provider" : "providers"}  ·  ${shared} shared`;
     console.log(styleText("bold", Bun.wrapAnsi(summary, columns)));
-    models.sort((a, b) => b.providerCount - a.providerCount);
     console.log(modelTable(models, columns));
     console.log(replyLegend(columns));
   } else {
@@ -937,10 +939,7 @@ async function inspectModel(
   );
 }
 async function testModels(root: string, p: Profile) {
-  const details = await loadDetails(root, p);
-  const ids = Object.keys(details).filter((id) =>
-    supportsTextReply(details[id]!.values),
-  );
+  const ids = textModelIDs(await loadDetails(root, p));
   if (!ids.length) {
     ui.log.info("No chat models on this provider accept and return text.");
     return;
@@ -959,21 +958,98 @@ async function testModels(root: string, p: Profile) {
       : scope === "enabled"
         ? enabled
         : ids;
+  return runReplyChecks(root, { provider: p, models });
+}
+
+async function testRepliesByModel(root: string, all: Profile[]) {
+  const catalogs = all.map((p) => ({ p, ids: cached(root, p)?.ids ?? [] }));
+  if (!catalogs.some(({ ids }) => ids.length))
+    throw new Problem("No cached models. Run xcsync sync.");
+
+  const c = await client();
+  const progress = ui.spinner();
+  progress.start("Checking text support in OpenCode");
+  const sources = await mapLimit(catalogs, 3, async ({ p, ids }) => {
+    try {
+      if (!ids.length) throw new Problem("No cached models. Run xcsync sync.");
+      const details = await modelDetails(c, p, root);
+      return { name: p.name, ids: textModelIDs(details, ids) };
+    } catch (e) {
+      return { name: p.name, ids: [], error: failure(e) };
+    }
+  });
+  const models = modelsByProvider(sources, "providerCount");
+  progress.stop(`Text chat models: ${models.length}`);
+  for (const source of sources) {
+    if (source.error) ui.log.warn(`${source.name} skipped: ${source.error}`);
+  }
+  if (!models.length) {
+    ui.log.info("No available chat models accept and return text.");
+    if (sources.some((source) => source.error)) process.exitCode = 1;
+    return;
+  }
+
+  const model = await ask(
+    ui.autocomplete({
+      message: "Choose one model to test across providers",
+      options: models.map((value) => ({
+        value,
+        label: value.name,
+        hint: `${value.providerCount} ${value.providerCount === 1 ? "provider" : "providers"}: ${value.providers.join(", ")}`,
+      })),
+      filter: (query, { value }) =>
+        value.name.toLowerCase().includes(query.toLowerCase()),
+      validate: (value) => (!value ? "Choose a listed model." : undefined),
+    }),
+  );
+  const byName = new Map(all.map((p) => [p.name, p]));
+  return runReplyChecks(root, {
+    model: model.name,
+    providers: model.providers.map((name) => byName.get(name)!),
+  });
+}
+
+async function runReplyChecks(
+  root: string,
+  scope:
+    | { provider: Profile; models: string[] }
+    | { model: string; providers: Profile[] },
+) {
+  const byModel = "model" in scope;
+  const title = byModel ? scope.model : scope.provider.name;
+  const checks = byModel
+    ? scope.providers.map((p) => ({ p, id: scope.model }))
+    : scope.models.map((id) => ({ p: scope.provider, id }));
+  const prompt = byModel
+    ? `Ask ${scope.model} to say hello through OpenCode on ${scope.providers.map((p) => p.name).join(", ")}`
+    : "Ask each model to say hello through OpenCode";
   if (
     !(await confirm(
-      `Ask each model to say hello through OpenCode (${models.length} ${models.length === 1 ? "request" : "requests"})? Provider charges may apply.`,
+      `${prompt} (${checks.length} ${checks.length === 1 ? "request" : "requests"})? Provider charges may apply.`,
       false,
     ))
   )
     return;
 
   const c = await client();
-  const providerID = await testProvider(c.provider, p, root);
+  let providerID: string | undefined;
   let replied = 0;
-  for (const [index, id] of models.entries()) {
+  let skipped = 0;
+  for (const [index, { p, id }] of checks.entries()) {
+    if (providerID !== idFor(p.name)) {
+      try {
+        providerID = await testProvider(c.provider, p, root);
+      } catch (e) {
+        if (!byModel) throw e;
+        ui.log.warn(`${p.name} skipped: ${failure(e)}`);
+        skipped++;
+        continue;
+      }
+    }
+    const label = byModel ? p.name : id;
     const controller = new AbortController();
     const progress = ui.spinner({ onCancel: () => controller.abort() });
-    progress.start(`Testing ${id} (${index + 1}/${models.length})`);
+    progress.start(`Testing ${label} (${index + 1}/${checks.length})`);
     const result = await checkModel(c, providerID, id, controller.signal);
     if (progress.isCancelled) {
       process.exitCode = 130;
@@ -981,21 +1057,22 @@ async function testModels(root: string, p: Profile) {
     }
     if (result.status === "replied") {
       replied++;
-      progress.stop(`${id} replied (${result.elapsed} ms)  ${result.message}`);
+      progress.stop(
+        `${label} replied (${result.elapsed} ms)  ${result.message}`,
+      );
     } else {
-      progress.error(`${id} failed (${result.elapsed} ms)  ${result.error}`);
+      progress.error(`${label} failed (${result.elapsed} ms)  ${result.error}`);
     }
     saveReplyCheck(root, p, id, result.status);
   }
-  const failed = models.length - replied;
-  ui.outro(`${p.name}  ${replied} replied, ${failed} failed.`);
-  if (failed) process.exitCode = 1;
+  const failed = checks.length - replied - skipped;
+  ui.outro(
+    `${title}  ${replied} replied, ${failed} failed${skipped ? `, ${skipped} skipped` : ""}.`,
+  );
+  if (failed || skipped) process.exitCode = 1;
 }
 async function verifyToolModels(root: string, p: Profile, all: Profile[]) {
-  const details = await loadDetails(root, p);
-  const ids = Object.keys(details).filter((id) =>
-    supportsTextReply(details[id]!.values),
-  );
+  const ids = textModelIDs(await loadDetails(root, p));
   if (!ids.length) {
     ui.log.info("No chat models on this provider accept and return text.");
     return;
@@ -1102,6 +1179,7 @@ async function main() {
       "export",
       "models",
       "providers",
+      "replies",
       "restore",
       "sync",
       "status",
@@ -1118,6 +1196,7 @@ Run xcsync for the wizard.
               Add configure to choose models; rotate-token changes its key
               Add effort [${claudeEfforts.join("|")}] to view or set the default
   providers   Choose models, test replies and manage providers
+  replies     Check one model's replies across providers
   models      List cached models, last reply tests and providers
   sync        Fetch model lists and metadata
   defaults    Show the model picker setting. Use hide for xcsync only,
@@ -1217,6 +1296,7 @@ Add --json to doctor, export, models, status or sync for machine-readable output
       all.length
         ? {
             providers: "Manage providers",
+            replies: "Reply check by model",
             models: "List models by provider",
             sync: "Sync models",
             defaults: showDefaults
@@ -1263,9 +1343,11 @@ Add --json to doctor, export, models, status or sync for machine-readable output
     return sync(root, all, json);
   }
   if (action === "models") return listModels(root, all);
-  if (action === "providers") {
+  if (action === "providers" || action === "replies") {
     apply(all, false);
-    return manage(root, all);
+    return action === "replies"
+      ? testRepliesByModel(root, all)
+      : manage(root, all);
   }
   const old = profiles(root, "backup.json");
   const changes = all.map((p) => {

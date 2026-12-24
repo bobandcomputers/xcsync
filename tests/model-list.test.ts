@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { modelsByProvider, providerModelRows } from "../src/model-list";
+import {
+  modelsByProvider,
+  providerModelRows,
+  textModelIDs,
+} from "../src/model-list";
 import { modelTable } from "../src/model-table";
 
 test("groups each model with the providers that expose it", () => {
@@ -22,6 +26,36 @@ test("groups each model with the providers that expose it", () => {
       providers: ["backup", "primary"],
     },
     { name: "zeta", lastCheck: null, providerCount: 1, providers: ["backup"] },
+  ]);
+});
+
+test("the reply picker counts only cached, text-capable providers for each exact ID", () => {
+  const chat = {
+    values: { type: "chat" as const, input: ["text"], output: ["text"] },
+    matches: {},
+    sources: {},
+  };
+  const image = { ...chat, values: { ...chat.values, output: ["image"] } };
+  const models = modelsByProvider(
+    [
+      {
+        name: "work",
+        ids: textModelIDs(
+          { "org/shared": chat, shared: chat, retired: chat, art: image },
+          ["shared", "org/shared", "missing", "art"],
+        ),
+      },
+      {
+        name: "backup",
+        ids: textModelIDs({ "org/shared": chat, shared: image, alpha: chat }),
+      },
+    ],
+    "providerCount",
+  );
+  expect(models.map(({ name, providers }) => [name, providers])).toEqual([
+    ["org/shared", ["backup", "work"]],
+    ["alpha", ["backup"]],
+    ["shared", ["work"]],
   ]);
 });
 

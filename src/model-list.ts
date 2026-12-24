@@ -1,3 +1,5 @@
+import { supportsTextReply } from "./metadata";
+import type { ModelDetails } from "./opencode/model";
 import type { ReplyCheck } from "./state";
 
 export type ModelProviderSource = {
@@ -13,8 +15,19 @@ export type ModelProviders = {
   providers: string[];
 };
 
+export function textModelIDs(
+  details: Record<string, ModelDetails>,
+  ids = Object.keys(details),
+) {
+  return ids.filter((id) => {
+    const values = details[id]?.values;
+    return values && supportsTextReply(values);
+  });
+}
+
 export function modelsByProvider(
   sources: readonly ModelProviderSource[],
+  order: "name" | "providerCount" = "name",
 ): ModelProviders[] {
   const models = new Map<
     string,
@@ -46,7 +59,11 @@ export function modelsByProvider(
       providerCount: names.size,
       providers: [...names].sort((a, b) => a.localeCompare(b)),
     }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => {
+      if (order === "providerCount" && a.providerCount !== b.providerCount)
+        return b.providerCount - a.providerCount;
+      return a.name.localeCompare(b.name);
+    });
 }
 
 export function providerModelRows(

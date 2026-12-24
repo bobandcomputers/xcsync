@@ -18,6 +18,8 @@ import {
   cached,
   openCodeDefaultsVisible,
   profiles,
+  replyChecks,
+  saveCatalog,
   write,
   type Profile,
 } from "../src/state";
@@ -125,15 +127,16 @@ const server = Bun.serve({
       return new Response(`${Bun.SHA256.hash(payload, "hex")}  ${asset}\n`);
     if (r.headers.get("authorization") !== `Bearer ${key}`)
       return new Response("", { status: 401 });
-    if (path === "/v1/chat/completions" && r.method === "POST") {
+    const backup = path === "/backup/v1/chat/completions";
+    if ((path === "/v1/chat/completions" || backup) && r.method === "POST") {
       const { model, stream, reasoning_effort } = (await r.json()) as {
         model: string;
         stream: boolean;
         reasoning_effort?: string;
       };
       lastEffort = reasoning_effort;
-      generations.push(model);
-      if (model === failReplyFor)
+      generations.push(backup ? `backup:${model}` : model);
+      if (backup || model === failReplyFor)
         return new Response("No reply", { status: 400 });
       if (!stream) return new Response("", { status: 400 });
       const chunk = {
@@ -409,7 +412,7 @@ try {
       : "Hide OpenCode defaults";
     const message = show ? /xcsync and other providers/ : /xcsync only/;
     if (!windows) {
-      const output = await wizard([], [[label, "\x1b[B".repeat(3) + "\r"]]);
+      const output = await wizard([], [[label, "\x1b[B".repeat(4) + "\r"]]);
       assert.match(output, message);
       assert.equal(openCodeDefaultsVisible(root), show);
     }
@@ -503,6 +506,69 @@ try {
       );
     }
     assert.deepEqual(generations, ["first", "org/hidden"]);
+
+    const backupBase = server.url.origin + "/backup/v1";
+    const backupAccount = await c.credential.create({
+      integrationID: "xcsync-backup",
+      value: { type: "key", key, metadata: { base: backupBase } },
+      activate: true,
+    });
+    const backup: Profile = {
+      name: "backup",
+      base: backupBase,
+      credential: backupAccount.id,
+      protocol: "chat",
+      minutes: 0,
+      picks: ["backup-only"],
+      overrides: { first: { type: "image" } },
+    };
+    saveCatalog(root, backup, {
+      ids: ["backup-only", "first", "org/hidden"],
+      metadata: {},
+    });
+    const profileFile = join(root, "profiles.json");
+    const before = readFileSync(profileFile, "utf8");
+    const withBackup = JSON.stringify([profile, backup]);
+    write(profileFile, withBackup);
+    const saved = replyChecks(root, profile);
+    const declined = await wizard(
+      ["replies"],
+      [
+        ["Choose one model to test across providers", "first\r"],
+        ["Provider charges may apply", "\r"],
+      ],
+    );
+    assert.match(declined, /on ci \(1 request\)/);
+    assert.doesNotMatch(declined, /google\/gemini-nano-banana-3/);
+    assert.deepEqual(generations, ["first", "org/hidden"]);
+    assert.deepEqual(replyChecks(root, profile), saved);
+    assert.deepEqual(Object.keys(replyChecks(root, backup)), []);
+
+    // The shared model comes first, even though it is disabled on both accounts.
+    const comparison = await wizard(
+      [],
+      [
+        ["List models by provider", "\x1b[B\r"],
+        ["Choose one model to test across providers", "\r"],
+        ["Provider charges may apply", "\x1b[D\r"],
+      ],
+      1,
+    );
+    assert.match(
+      comparison,
+      /Manage providers.*Reply check by model.*List models by provider/s,
+    );
+    assert.match(comparison, /on backup, ci \(2 requests\)/);
+    assert.match(comparison, /backup failed \(\d+ ms\)/);
+    assert.match(comparison, /ci replied \(\d+ ms\)  Hello!/);
+    assert.match(comparison, /org\/hidden  1 replied, 1 failed/);
+    assert.deepEqual(generations.slice(2), ["backup:org/hidden", "org/hidden"]);
+    assert.equal(replyChecks(root, backup)["org/hidden"]?.status, "failed");
+    assert.equal(replyChecks(root, profile)["org/hidden"]?.status, "replied");
+    assert.deepEqual(replyChecks(root, profile).first, saved.first);
+    assert.equal(readFileSync(profileFile, "utf8"), withBackup);
+    write(profileFile, before);
+    await c.credential.remove({ credentialID: backupAccount.id });
   }
   const providerID = await testProvider(c.provider, profile, root);
   const result = await checkModel(c, providerID, "org/hidden");
@@ -548,7 +614,14 @@ try {
     generations,
     windows
       ? ["org/hidden", "first"]
-      : ["first", "org/hidden", "org/hidden", "first"],
+      : [
+          "first",
+          "org/hidden",
+          "backup:org/hidden",
+          "org/hidden",
+          "org/hidden",
+          "first",
+        ],
   );
   if (windows) {
     originalUserPath = await powershell(
